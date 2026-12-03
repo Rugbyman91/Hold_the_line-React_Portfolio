@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Balance simulation build
+sim/.build
+sim/.build-stalemates

@@ -1,0 +1,57 @@
+id;race;class;name;skills;with_skill;without_skill;effect
+1;human;knight;Knight;Shield Wall;0,6937;0,5032;0,1906
+2;human;archer;Archer;Stab Through;0,6082;0,5249;0,0834
+3;human;mage;Mage;Bomb;0,4205;0,3686;0,0519
+4;human;cleric;Cleric;Bless;0,4141;0,3391;0,0751
+5;human;rogue;Rogue;Backstab;0,438;0,3626;0,0754
+6;human;paladin;Paladin;Defender;0,5296;0,3299;0,1997
+7;human;monk;Monk;Suckerpunch;0,4562;0,3287;0,1276
+8;human;summoner;Summoner;Call Militia;0,6499;0,2873;0,3627
+9;orc;knight;Brute;Rage;0,5142;0,4436;0,0706
+10;orc;archer;Orc Hunter;Frenzy;0,3806;0,3457;0,0349
+11;orc;mage;Orc Warlock;Blood Magic;0,4393;0,3934;0,0459
+12;orc;cleric;Witch Doctor;Hex;0,3428;0,3288;0,014
+13;orc;rogue;Orc Assassin;Ambush;0,4478;0,341;0,1068
+14;orc;paladin;Warlord;War Cry;0,4813;0,4008;0,0804
+15;orc;monk;Druid;Wild Rage;0,4399;0,4194;0,0205
+16;orc;summoner;Spiritcaller;Ancestor Spirit;0,4718;0,3459;0,1259
+17;beast;knight;Direwolf;Pack Hunter;0,4467;0,4409;0,0058
+18;beast;archer;Razorhawk;Flying;0,3287;0,3404;-0,0116
+19;beast;mage;Thunder Ape;Chain Lightning;0,6886;0,388;0,3006
+20;beast;cleric;Moonpaw;Regenerate;0,3792;0,3297;0,0496
+21;beast;rogue;Shadow Panther;Venom Pounce;0,5202;0,3489;0,1713
+22;beast;paladin;Ironhide Bear;Thorns;0,7006;0,4623;0,2382
+23;beast;monk;Gorilla Sage;Taunt;0,4856;0,4803;0,0053
+24;beast;summoner;Packcaller;Call the Pack;0,5513;0,3391;0,2122
+25;undead;knight;Skeleton Guard;Reassemble;0,6517;0,4112;0,2405
+26;undead;archer;Bone Archer;Rot Arrow;0,4334;0,3854;0,0481
+27;undead;mage;Necromancer;Raise Dead;0,6419;0,4319;0,2101
+28;undead;cleric;Plague Priest;Plague;0,4133;0,3108;0,1025
+29;undead;rogue;Wraith;Life Drain;0,5153;0,3503;0,1651
+30;undead;paladin;Death Knight;Soul Harvest;0,4883;0,4054;0,0829
+31;undead;monk;Lich Monk;Wither;0,4652;0,4322;0,033
+32;undead;summoner;Gravecaller;Raise Skeletons;0,536;0,3332;0,2028
+33;dragon;knight;Dragon Guard;Taunt;0,4711;0,4646;0,0065
+34;dragon;archer;Sky Drake;Flying + Stab Through;0,4679;0,3766;0,0913
+35;dragon;mage;Fire Wyrm;Fire Breath;0,4645;0,3588;0,1057
+36;dragon;cleric;Crystal Drake;Crystal Ward;0,4363;0,361;0,0752
+37;dragon;rogue;Shadow Dragon;Ambush;0,4977;0,3598;0,1378
+38;dragon;paladin;Elder Dragon;Dread Presence;0,5952;0,3609;0,2343
+39;dragon;monk;Dragon Monk;Push;0,3311;0,3516;-0,0205
+40;dragon;summoner;Dragondrummer;War Drums;0,4373;0,3402;0,0971
+41;elf;knight;Bladesinger;Riposte;0,6422;0,5276;0,1146
+42;elf;archer;Ranger;Volley;0,6411;0,5477;0,0934
+43;elf;mage;Spellweaver;Entangle;0,4376;0,3801;0,0575
+44;elf;cleric;Lightkeeper;Purify;0,3777;0,3367;0,0411
+45;elf;rogue;Shadowblade;Venom Pounce;0,5094;0,3827;0,1267
+46;elf;paladin;Sun Guardian;Radiance;0,4689;0,3184;0,1505
+47;elf;monk;Wind Monk;Push;0,3711;0,3821;-0,0109
+48;elf;summoner;Feycaller;Fey Sprite;0,3377;0,3668;-0,0291
+49;dwarf;knight;Ironbreaker;Taunt;0,4576;0,4254;0,0321
+50;dwarf;archer;Rifleman;Stab Through;0,4324;0,3507;0,0818
+51;dwarf;mage;Runesmith;Rune of Power;0,4459;0,387;0,0589
+52;dwarf;cleric;Forge Priest;Repair;0,4035;0,3455;0,058
+53;dwarf;rogue;Tunnel Stalker;Backstab;0,4332;0,3498;0,0833
+54;dwarf;paladin;Stone Guardian;Thorns;0,7058;0,4548;0,251
+55;dwarf;monk;Brewmaster;Bomb;0,4801;0,4326;0,0475
+56;dwarf;summoner;Runecaller;Stone Golem;0,6695;0,3327;0,3368

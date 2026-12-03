@@ -9,7 +9,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "sim": "vite build --ssr sim/simulate.js --outDir sim/.build --emptyOutDir --logLevel warn && node sim/.build/simulate.js",
+    "preview": "vite preview",
+    "sim:stalemates": "vite build --ssr sim/stalemates.js --outDir sim/.build-stalemates --emptyOutDir --logLevel warn && node sim/.build-stalemates/stalemates.js"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.2.6",

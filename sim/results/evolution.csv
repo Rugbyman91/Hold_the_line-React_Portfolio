@@ -1,0 +1,57 @@
+id;race;class;name;vs2;vs3
+1;human;knight;Knight;0,9392;0,5617
+2;human;archer;Archer;0,9287;0,6947
+3;human;mage;Mage;0,8463;0,6
+4;human;cleric;Cleric;0,9483;0,7757
+5;human;rogue;Rogue;0,9595;0,7675
+6;human;paladin;Paladin;0,826;0,174
+7;human;monk;Monk;0,9355;0,631
+8;human;summoner;Summoner;0,6912;0,3858
+9;orc;knight;Brute;0,8995;0,5203
+10;orc;archer;Orc Hunter;0,8302;0,4732
+11;orc;mage;Orc Warlock;0,8263;0,547
+12;orc;cleric;Witch Doctor;0,8605;0,2453
+13;orc;rogue;Orc Assassin;0,983;0,8778
+14;orc;paladin;Warlord;0,8752;0,1833
+15;orc;monk;Druid;0,9785;0,894
+16;orc;summoner;Spiritcaller;0,7867;0,1298
+17;beast;knight;Direwolf;0,8597;0,2485
+18;beast;archer;Razorhawk;0,9527;0,6405
+19;beast;mage;Thunder Ape;0,982;0,8373
+20;beast;cleric;Moonpaw;0,9758;0,8282
+21;beast;rogue;Shadow Panther;0,9312;0,75
+22;beast;paladin;Ironhide Bear;0,9827;0,472
+23;beast;monk;Gorilla Sage;0,8352;0,252
+24;beast;summoner;Packcaller;0,7012;0,4453
+25;undead;knight;Skeleton Guard;0,9617;0,5968
+26;undead;archer;Bone Archer;0,7363;0,3368
+27;undead;mage;Necromancer;0,1392;0,0622
+28;undead;cleric;Plague Priest;0,8183;0,1343
+29;undead;rogue;Wraith;0,9838;0,9527
+30;undead;paladin;Death Knight;0,9988;0,9867
+31;undead;monk;Lich Monk;0,8622;0,3835
+32;undead;summoner;Gravecaller;0,561;0,2698
+33;dragon;knight;Dragon Guard;0,8352;0,2852
+34;dragon;archer;Sky Drake;0,9857;0,9478
+35;dragon;mage;Fire Wyrm;0,9242;0,9052
+36;dragon;cleric;Crystal Drake;0,9815;0,8052
+37;dragon;rogue;Shadow Dragon;0,9817;0,8877
+38;dragon;paladin;Elder Dragon;0,9582;0,3895
+39;dragon;monk;Dragon Monk;0,9623;0,785
+40;dragon;summoner;Dragondrummer;0,789;0,2093
+41;elf;knight;Bladesinger;0,9863;0,902
+42;elf;archer;Ranger;0,8003;0,28
+43;elf;mage;Spellweaver;0,503;0,1893
+44;elf;cleric;Lightkeeper;0,9405;0,7278
+45;elf;rogue;Shadowblade;0,7753;0,4063
+46;elf;paladin;Sun Guardian;0,9463;0,684
+47;elf;monk;Wind Monk;0,8387;0,4527
+48;elf;summoner;Feycaller;0,3428;0,096
+49;dwarf;knight;Ironbreaker;0,8667;0,3683
+50;dwarf;archer;Rifleman;0,9625;0,773
+51;dwarf;mage;Runesmith;0,9253;0,5895
+52;dwarf;cleric;Forge Priest;0,985;0,8723
+53;dwarf;rogue;Tunnel Stalker;0,9753;0,8018
+54;dwarf;paladin;Stone Guardian;0,991;0,5603
+55;dwarf;monk;Brewmaster;0,971;0,8173
+56;dwarf;summoner;Runecaller;0,9482;0,8453

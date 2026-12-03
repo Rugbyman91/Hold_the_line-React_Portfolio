@@ -1,51 +1,40 @@
 import React from "react"
-import { Outlet, redirect } from "react-router"
+import { Outlet } from "react-router"
 import Header from "./Header"
 import Footer from "./Footer"
 import { getEnemyFaction } from "./Functions/BattleFunctions"
+import { getTier, createEmptyTeam, createEmptyBench } from "../game/rules"
+import { STARTING_GOLD, STARTING_WAVE, DEFAULT_FACTION_AMOUNT } from "../game/constants"
 
 export default function Layout(){
 
-    const startingAmount = 4;
-    const standardAmountFactions = 2;
-    const startingWave = 1;
-
-    const [teamPlayer, setTeamPlayer] = React.useState([ null, null, null, null, null, null, null, null ])
-    const [benchPlayer, setBenchPlayer] = React.useState([ null, null, null, null, null ])
+    const [teamPlayer, setTeamPlayer] = React.useState(createEmptyTeam)
+    const [benchPlayer, setBenchPlayer] = React.useState(createEmptyBench)
     const [selectedEnemyFaction, setSelectedEnemyFaction] = React.useState(null)
-    const [wallet, setWallet] = React.useState(startingAmount)
-    const [wave, setWave] = React.useState(startingWave)
-    const [selectedFaction, setSelectedFaction] = React.useState([])    
-    const [amountOfFactions, setAmountOfFactions] = React.useState(standardAmountFactions);
+    const [wallet, setWallet] = React.useState(STARTING_GOLD)
+    const [wave, setWave] = React.useState(STARTING_WAVE)
+    const [selectedFaction, setSelectedFaction] = React.useState([])
+    const [amountOfFactions, setAmountOfFactions] = React.useState(DEFAULT_FACTION_AMOUNT)
     const [ignoreBattleProtection, setIgnoreBattleProtection] = React.useState(false)
     const tier = getTier(wave)
-    
 
     function RestartSameFactions(){
-        setTeamPlayer([null, null, null, null, null, null, null, null])
-        setBenchPlayer([null, null, null, null, null])
-        setWallet(startingAmount)
-        setWave(startingWave)
+        setTeamPlayer(createEmptyTeam())
+        setBenchPlayer(createEmptyBench())
+        setWallet(STARTING_GOLD)
+        setWave(STARTING_WAVE)
     }
 
     function ResetGame(){
         RestartSameFactions()
         setSelectedEnemyFaction(null)
-        setAmountOfFactions(standardAmountFactions)
+        setAmountOfFactions(DEFAULT_FACTION_AMOUNT)
         setSelectedFaction([])
-    }
-
-    function getTier(wave){
-        if (wave <= 2) return 1;
-        if (wave <= 5) return 2;
-        if (wave <= 8) return 3;
-        if (wave <= 10) return 4;
-        return 5;
     }
 
     function ConfirmFaction(factions){
         setSelectedEnemyFaction(getEnemyFaction(factions))
-    }   
+    }
 
     return(
         <div className="layout">

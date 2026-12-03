@@ -1,4 +1,5 @@
 import { getCharacterById, getEvoCharacterById, factions } from '../../Data/Characters/characterManager'
+import { TEAM_SIZE, ROW_SIZE } from '../../game/constants'
 
 export async function battleMechanics(
     playerTeam,
@@ -14,7 +15,7 @@ export async function battleMechanics(
     let indexPlayer = 0;
     let indexEnemy = 0;
 
-    do {
+    while (true) {
         indexPlayer = await attack(
             playerTeam,
             enemyTeam,
@@ -31,7 +32,7 @@ export async function battleMechanics(
             return "win";
         }
 
-        await PauseBattle(battleSpeed)
+        await pauseBattle(battleSpeed)
         if (isCancelled()) { return "cancelled" }
 
         indexEnemy = await attack(
@@ -50,10 +51,9 @@ export async function battleMechanics(
             return "lose";
         }
 
-        await PauseBattle(battleSpeed)
+        await pauseBattle(battleSpeed)
         if (isCancelled()) { return "cancelled" }
-
-    } while (true);
+    }
 }
 
 async function attack(
@@ -111,10 +111,10 @@ async function attack(
     return actualAttackerIndex + 1;
 }
 
-function selectAttacker(team, startIndex) {
+export function selectAttacker(team, startIndex) {
 
     // Zoek van huidige positie tot einde
-    for (let i = startIndex; i < 8; i++) {
+    for (let i = startIndex; i < TEAM_SIZE; i++) {
         if (team[i] !== null) {
             return i;
         }
@@ -130,11 +130,11 @@ function selectAttacker(team, startIndex) {
     return null;
 }
 
-function selectDefender(team) {
+export function selectDefender(team) {
 
     // Eerst kijken naar de frontrow
     const livingFrontrow = team
-        .slice(0, 4)
+        .slice(0, ROW_SIZE)
         .map((character, index) => {
             if (character !== null) {
                 return index;
@@ -155,10 +155,10 @@ function selectDefender(team) {
 
     // Frontrow is volledig dood → backrow
     const livingBackrow = team
-        .slice(4, 8)
+        .slice(ROW_SIZE, TEAM_SIZE)
         .map((character, index) => {
             if (character !== null) {
-                return index + 4;
+                return index + ROW_SIZE;
             }
 
             return null;
@@ -177,23 +177,14 @@ function selectDefender(team) {
     return livingBackrow[randomIndex];
 }
 
-async function PauseBattle(battleSpeed) {
+async function pauseBattle(battleSpeed) {
     const speed = battleSpeed.current;
     const sleep = ms => new Promise(r => setTimeout(r, ms))
     await sleep(1000 * speed)
 }
-const factionOffsets = {
-    human: 0,
-    orc: 8,
-    beast: 16, 
-    undead: 24,
-    dragon: 32,
-    elf: 40,
-    dwarf: 48
-};
 
 export function createEnemyTeam(wave) {
-    const enemyTeam = Array(8).fill(null);
+    const enemyTeam = Array(TEAM_SIZE).fill(null);
 
     wave.enemies.forEach(enemy => {
         enemyTeam[enemy.position] = enemy.evolved

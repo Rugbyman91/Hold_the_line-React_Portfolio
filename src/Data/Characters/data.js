@@ -28,7 +28,7 @@ export const raceModifiers = {
   dragon: { hpMult: 1.3, strMult: 1.35, priceMod: 2 },
 };
 
-export const characterDefenitions = [
+export const characterDefinitions = [
   // HUMAN
   {
     id: 1,

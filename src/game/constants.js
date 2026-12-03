@@ -1,0 +1,15 @@
+// Board layout
+export const ROW_SIZE = 4
+export const TEAM_SIZE = ROW_SIZE * 2 // frontrow (0-3) + backrow (4-7)
+export const BENCH_SIZE = 5
+export const SHOP_SIZE = 3
+
+// Run setup
+export const STARTING_GOLD = 4
+export const STARTING_WAVE = 1
+export const FINAL_WAVE = 20
+
+// Faction selection
+export const MIN_FACTION_AMOUNT = 1
+export const MAX_FACTION_AMOUNT = 5
+export const DEFAULT_FACTION_AMOUNT = 2

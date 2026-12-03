@@ -4,7 +4,7 @@ import {
   basePrice,
   classStats,
   raceModifiers,
-  characterDefenitions,
+  characterDefinitions,
 } from "../Characters/data";
 
 function generatedStats(className, race, evolved) {
@@ -21,7 +21,7 @@ function generatedStats(className, race, evolved) {
     tier: classData.tier,
   };
 }
-export const baseCharacters = characterDefenitions.map((char) => {
+export const baseCharacters = characterDefinitions.map((char) => {
   const stats = generatedStats(char.class, char.race, false);
   return {
     id: char.id,
@@ -39,7 +39,7 @@ export const baseCharacters = characterDefenitions.map((char) => {
   };
 });
 
-export const evolutionCharacters = characterDefenitions.map((char) => {
+export const evolutionCharacters = characterDefinitions.map((char) => {
   const stats = generatedStats(char.class, char.race, true);
   return {
     id: char.id,
@@ -86,7 +86,10 @@ export function getEvoCharacterById(id) {
 const imageCache = {};
 
 function preloadImages() {
-  characterDefenitions.forEach((character) => {
+  // Image only exists in the browser (not in Node/Vitest).
+  if (typeof Image === "undefined") return;
+
+  characterDefinitions.forEach((character) => {
     const images = [
       character.image,
       character.detailImage,

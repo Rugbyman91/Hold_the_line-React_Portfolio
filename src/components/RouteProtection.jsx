@@ -4,7 +4,6 @@ export function ShopProtection() {
     const context = useOutletContext()
 
     const { selectedFaction } = context
-    console.log("ShopProtection:", selectedFaction)
 
     if (selectedFaction.length === 0) {
         return <Navigate to="/" replace />

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createBattleSlots } from '../components/Functions/Functions'
-import { useOutletContext, useNavigate } from 'react-router'
+import { useOutletContext } from 'react-router'
+import { FINAL_WAVE } from '../game/constants'
 import { getWave } from '../Data/waveManager.js'
 import { battleMechanics, createEnemyTeam, createBattleTeam } from '../components/Functions/BattleFunctions.jsx';
 import { animateAttack, animateHit } from '../components/Functions/BattleAnimations.jsx'
@@ -65,7 +66,7 @@ export default function Battle(){
                 return
             }
 
-            if (result === "win" && wave < 20) {
+            if (result === "win" && wave < FINAL_WAVE) {
                 const reward = currentWave.gold
 
                 setWallet(prev => prev + reward)
@@ -75,7 +76,7 @@ export default function Battle(){
                 return
             }
 
-            if (result === "win" && wave === 20) {
+            if (result === "win" && wave === FINAL_WAVE) {
                 setIgnoreBattleProtection(true)
                 setVictorious(true)
                 return

@@ -4,7 +4,9 @@
 
 .character-detail {
   display: flex;
-  align-items: center;
+  /* "safe": when the content is taller than the screen it starts at the top (and scrolls)
+     instead of disappearing above it */
+  align-items: safe center;
   justify-content: center;
   gap: clamp(20px, 5vw, 48px);
 
@@ -116,6 +118,34 @@
 .detail-hp { color: #ef5a4a; }
 .detail-strength { color: #6fa8e0; }
 .detail-gold { color: var(--c-gold); font-size: clamp(14px, 2.6vh, 16px) !important; }
+
+.detail-skill {
+  width: 100%;
+  padding: clamp(8px, 2vh, 14px) 20px;
+}
+
+.detail-skill h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: clamp(14px, 2.6vh, 17px);
+  color: var(--c-gold);
+}
+
+.detail-skill p {
+  margin: 0;
+  font-size: clamp(12px, 2.2vh, 14px);
+  line-height: 1.4;
+  color: var(--c-text);
+}
+
+.detail-skill .detail-skill-evo {
+  margin-top: 6px;
+  color: var(--c-text-dim);
+}
+
+.detail-skill-evo strong {
+  color: #f6d98a;
+}
 
 .detail-evolution {
   width: 100%;

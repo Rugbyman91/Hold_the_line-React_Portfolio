@@ -61,6 +61,8 @@ export default function HowToPlay(){
                 <li>Defending: the Frontline has to be defeated first, before units can target the Backline.</li>
                 <li>Only a defending unit loses health, the attacking unit does not.</li>
                 <li>The battle resolves automatically, units target each other at random.</li>
+                <li>Every unit has a skill: shields, poison, summons, extra hits and more. Tap a unit twice to read what its skill does,
+                    and how it gets stronger when the unit evolves.</li>
                 <li>Returning to the home screen resets all progress.</li>
                 <li>Having fun is encouraged, but at your own discretion, of course.</li>
             </ul>

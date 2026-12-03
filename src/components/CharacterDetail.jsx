@@ -1,4 +1,5 @@
 import { getCharacterById, getEvoCharacterById } from '../data/characters'
+import { SKILLS, skillsOf } from '../game/skills/skills'
 import './CharacterDetail.css'
 
 const MERGE_COUNT = 3 // copies needed to evolve (see checkUpgrade)
@@ -10,6 +11,7 @@ const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
 export default function CharacterDetail({ unit }) {
     const evolution = unit.evolved ? null : getEvoCharacterById(unit.id)
     const base = unit.evolved ? getCharacterById(unit.id) : null
+    const skills = skillsOf(unit.id).map(id => SKILLS[id])
 
     return (
         <div className="character-detail" onClick={event => event.stopPropagation()}>
@@ -29,6 +31,16 @@ export default function CharacterDetail({ unit }) {
                     <div><dt>Strength</dt><dd className="detail-strength">{unit.strength}</dd></div>
                     <div><dt>Sells for</dt><dd className="detail-gold">{unit.sellValue} gold</dd></div>
                 </dl>
+
+                {skills.map(skill => (
+                    <div key={skill.name} className="detail-skill panel-wood">
+                        <h3>{skill.name}</h3>
+                        <p>{unit.evolved ? skill.evoDescription ?? skill.description : skill.description}</p>
+                        {!unit.evolved && skill.evoDescription && (
+                            <p className="detail-skill-evo"><strong>Evolved:</strong> {skill.evoDescription}</p>
+                        )}
+                    </div>
+                ))}
 
                 {evolution && (
                     <div className="detail-evolution panel-slate">

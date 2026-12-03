@@ -3,7 +3,7 @@ import { useGame } from "../game/GameContext"
 import { getWave } from "../data/waves"
 import { createEnemyTeam, runBattle } from "../game/battle"
 import { FINAL_WAVE } from "../game/constants"
-import { animateAttack, animateHit } from "./battleAnimations"
+import { playEvent } from "./battleAnimations"
 
 const START_DELAY = 1500
 const PAUSE_BETWEEN_TURNS = 1000
@@ -47,9 +47,11 @@ export function useBattle(boardRef) {
 
             const outcome = await runBattle({
                 teams: setup.teams,
-                animate: async ({ side, attacker, defender, damage }) => {
-                    await animateAttack(attacker, defender, side, boardRef, speed)
-                    await animateHit(defender, side, damage, boardRef, speed)
+                animate: async events => {
+                    for (const event of events) {
+                        if (cancelled) return
+                        await playEvent(event, boardRef, speed)
+                    }
                 },
                 onUpdate: setTeams,
                 pause: () => sleep(PAUSE_BETWEEN_TURNS * speed.current),

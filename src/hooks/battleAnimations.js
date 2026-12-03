@@ -1,21 +1,21 @@
 // DOM animations for the battle board. Units are found by their data-index / data-source
-// attributes (set by CharacterSlot); the timing scales with the battle speed.
+// attributes (set by CharacterSlot); all timings scale with the battle speed.
 
 const ATTACK_DURATION = 400
 const HIT_DURATION = 300
-const DAMAGE_DURATION = 900 // the number keeps floating a bit after the hit flash
+const FLOAT_DURATION = 900 // how long a floating text stays visible
+const FLOAT_GAP = 220 // time before the next event starts, so texts overlap a little
 const LUNGE_DISTANCE = 0.85 // how far the attacker moves towards its target
 
-const opponentOf = source => (source === "team" ? "enemy" : "team")
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-function findUnit(boardRef, index, source) {
-    return boardRef.current?.querySelector(`[data-index="${index}"][data-source="${source}"]`)
+function findUnit(boardRef, position) {
+    return boardRef.current?.querySelector(`[data-index="${position.index}"][data-source="${position.side}"]`)
 }
 
-export async function animateAttack(attackerIndex, defenderIndex, source, boardRef, speedRef) {
-    const attacker = findUnit(boardRef, attackerIndex, source)
-    const defender = findUnit(boardRef, defenderIndex, opponentOf(source))
+export async function animateAttack(attackerPosition, targetPosition, boardRef, speedRef) {
+    const attacker = findUnit(boardRef, attackerPosition)
+    const defender = findUnit(boardRef, targetPosition)
     if (!attacker || !defender) return
 
     const attackerRect = attacker.getBoundingClientRect()
@@ -23,7 +23,7 @@ export async function animateAttack(attackerIndex, defenderIndex, source, boardR
 
     const dx = (defenderRect.left - attackerRect.left) * LUNGE_DISTANCE
     const dy = (defenderRect.top - attackerRect.top) * LUNGE_DISTANCE
-    const angle = Math.atan2(dy, dx) * 180 / Math.PI + (source === "team" ? 90 : -90)
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI + (attackerPosition.side === "team" ? 90 : -90)
 
     attacker.style.setProperty("--move-x", `${dx}px`)
     attacker.style.setProperty("--move-y", `${dy}px`)
@@ -34,20 +34,74 @@ export async function animateAttack(attackerIndex, defenderIndex, source, boardR
     attacker.classList.remove("attacking")
 }
 
-export async function animateHit(defenderIndex, source, damage, boardRef, speedRef) {
-    const defender = findUnit(boardRef, defenderIndex, opponentOf(source))
-    if (!defender) return
+// A text that floats up from a unit and removes itself: damage, heals, skill names, ...
+function floatText(position, text, tone, boardRef, speedRef) {
+    const slot = findUnit(boardRef, position)
+    if (!slot) return
 
-    // Floating "−damage" over the defender; it removes itself when its animation ends
-    const number = document.createElement("span")
-    number.className = "damage-number"
-    number.textContent = `−${damage}`
-    number.style.setProperty("--damage-duration", `${DAMAGE_DURATION * speedRef.current}ms`)
-    number.addEventListener("animationend", () => number.remove())
-    setTimeout(() => number.remove(), DAMAGE_DURATION * speedRef.current + 200) // in case no animation runs
-    defender.appendChild(number)
+    const element = document.createElement("span")
+    element.className = `float-text float-text--${tone}`
+    element.textContent = text
+    element.style.setProperty("--float-duration", `${FLOAT_DURATION * speedRef.current}ms`)
+    element.addEventListener("animationend", () => element.remove())
+    setTimeout(() => element.remove(), FLOAT_DURATION * speedRef.current + 200) // in case no animation runs
+    slot.appendChild(element)
+}
 
-    defender.classList.add("hit")
+async function flash(position, className, boardRef, speedRef) {
+    const slot = findUnit(boardRef, position)
+    if (!slot) return
+    slot.classList.add(className)
     await wait(HIT_DURATION * speedRef.current)
-    defender.classList.remove("hit")
+    slot.classList.remove(className)
+}
+
+const STATUS_TEXT = {
+    shield: value => (value > 1 ? `Shield ×${value}` : "Shield"),
+    poison: value => (value > 0 ? `Poison ${value}` : "Cured"),
+    stun: () => "Stunned",
+    taunt: () => "Taunt",
+    flying: () => "Flying",
+    revive: () => "Undying",
+}
+
+// Plays back one event of the battle engine (see src/game/skills/skillEngine.js)
+export async function playEvent(event, boardRef, speedRef) {
+    const show = (text, tone) => floatText(event.unit, text, tone, boardRef, speedRef)
+    const gap = () => wait(FLOAT_GAP * speedRef.current)
+
+    switch (event.type) {
+        case "attack":
+            return animateAttack(event.unit, event.target, boardRef, speedRef)
+        case "damage":
+            show(`−${event.amount}`, "damage")
+            return flash(event.unit, "hit", boardRef, speedRef)
+        case "poison":
+            show(`−${event.amount}`, "poison")
+            return flash(event.unit, "poisoned", boardRef, speedRef)
+        case "block":
+            show("Blocked", "block")
+            return gap()
+        case "heal":
+            show(`+${event.amount}`, "heal")
+            return gap()
+        case "buff":
+            show(`${event.amount > 0 ? "+" : "−"}${Math.abs(event.amount)} str`, event.amount > 0 ? "buff" : "debuff")
+            return gap()
+        case "status":
+            show(STATUS_TEXT[event.status]?.(event.value) ?? event.status, "status")
+            return gap()
+        case "stunned":
+            show("Stunned", "status")
+            return gap()
+        case "skill":
+            show(event.name, "skill")
+            return gap()
+        case "revive":
+            show("Rises again!", "heal")
+            return gap()
+        default:
+            // death, summon, move: the board update after the turn shows these
+            return undefined
+    }
 }

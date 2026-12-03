@@ -1,21 +1,24 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import {
     runBattle,
-    applyAttack,
+    createBattle,
+    battleSnapshot,
+    startBattle,
+    takeTurn,
+    battleOutcome,
     hasLivingUnits,
-    selectAttacker,
-    selectDefender,
     createEnemyTeam,
     getEnemyFaction,
 } from "./battle"
 import { getWave } from "../data/waves"
-import { factions } from "../data/characters"
+import { factions, getCharacterById } from "../data/characters"
 import { createEmptyTeam } from "./rules"
 
 afterEach(() => {
     vi.restoreAllMocks()
 })
 
+// Units without an id have no skills: plain attacks only
 const unit = (hp, strength) => ({ name: "unit", hp, strength })
 
 function teamWith(units) {
@@ -24,98 +27,27 @@ function teamWith(units) {
     return team
 }
 
-function deepFreeze(value) {
-    if (value && typeof value === "object" && !Object.isFrozen(value)) {
-        Object.freeze(value)
-        Object.values(value).forEach(deepFreeze)
-    }
-    return value
+function run(team, enemy, isCancelled = () => false) {
+    const animate = vi.fn().mockResolvedValue()
+    const onUpdate = vi.fn()
+    const result = runBattle({
+        teams: { team, enemy },
+        animate,
+        onUpdate,
+        pause: () => Promise.resolve(),
+        isCancelled,
+    })
+    const attacks = () => animate.mock.calls.flatMap(([events]) => events).filter(e => e.type === "attack")
+    return { result, animate, onUpdate, attacks }
 }
 
-describe("selectAttacker", () => {
-    const team = teamWith({ 1: unit(1, 1), 6: unit(1, 1) })
-
-    it("returns the first living unit from the start index", () => {
-        expect(selectAttacker(team, 0)).toBe(1)
-        expect(selectAttacker(team, 2)).toBe(6)
-    })
-
-    it("wraps around to the beginning", () => {
-        expect(selectAttacker(team, 7)).toBe(1)
-    })
-
-    it("returns null for an empty team", () => {
-        expect(selectAttacker(createEmptyTeam(), 0)).toBeNull()
-    })
-})
-
-describe("selectDefender", () => {
-    it("targets the frontrow while it is alive", () => {
-        const team = teamWith({ 1: unit(1, 1), 3: unit(1, 1), 5: unit(1, 1) })
-        vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(0.99)
-
-        expect(selectDefender(team)).toBe(1)
-        expect(selectDefender(team)).toBe(3)
-    })
-
-    it("targets the backrow once the frontrow is gone", () => {
-        const team = teamWith({ 5: unit(1, 1), 7: unit(1, 1) })
-        vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(0.99)
-
-        expect(selectDefender(team)).toBe(5)
-        expect(selectDefender(team)).toBe(7)
-    })
-
-    it("returns null for an empty team", () => {
-        expect(selectDefender(createEmptyTeam())).toBeNull()
-    })
-})
-
-describe("applyAttack", () => {
-    it("lowers the defender's hp in a new team", () => {
-        const team = deepFreeze(teamWith({ 2: unit(30, 1) }))
-        const next = applyAttack(team, 2, 10)
-
-        expect(next[2].hp).toBe(20)
-        expect(team[2].hp).toBe(30)
-    })
-
-    it("removes the defender at 0 hp", () => {
-        const team = deepFreeze(teamWith({ 2: unit(10, 1) }))
-        expect(applyAttack(team, 2, 10)[2]).toBeNull()
-    })
-})
-
-describe("hasLivingUnits", () => {
-    it("is false for an empty team only", () => {
-        expect(hasLivingUnits(createEmptyTeam())).toBe(false)
-        expect(hasLivingUnits(teamWith({ 7: unit(1, 1) }))).toBe(true)
-    })
-})
-
 describe("runBattle", () => {
-    const run = (team, enemy, isCancelled = () => false) => {
-        const animate = vi.fn().mockResolvedValue()
-        const onUpdate = vi.fn()
-        const result = runBattle({
-            teams: deepFreeze({ team, enemy }),
-            animate,
-            onUpdate,
-            pause: () => Promise.resolve(),
-            isCancelled,
-        })
-        return { result, animate, onUpdate }
-    }
-
     it("player attacks first and wins", async () => {
-        const { result, animate, onUpdate } = run(
-            teamWith({ 0: unit(100, 50) }),
-            teamWith({ 0: unit(60, 10) }),
-        )
+        const { result, onUpdate, attacks } = run(teamWith({ 0: unit(100, 50) }), teamWith({ 0: unit(60, 10) }))
 
         expect(await result).toBe("win")
-        expect(animate.mock.calls[0][0]).toEqual({ side: "team", attacker: 0, defender: 0, damage: 50 })
-        expect(animate.mock.calls[1][0]).toEqual({ side: "enemy", attacker: 0, defender: 0, damage: 10 })
+        expect(attacks()[0]).toMatchObject({ unit: { side: "team", index: 0 }, target: { side: "enemy", index: 0 } })
+        expect(attacks()[1]).toMatchObject({ unit: { side: "enemy", index: 0 } })
         // enemy hit back once: 100 - 10
         expect(onUpdate.mock.lastCall[0].team[0].hp).toBe(90)
         expect(onUpdate.mock.lastCall[0].enemy[0]).toBeNull()
@@ -126,29 +58,95 @@ describe("runBattle", () => {
         expect(await result).toBe("lose")
     })
 
-    it("attacks left to right, frontrow before backrow, then starts over", async () => {
-        const { result, animate } = run(
+    it("attacks left to right, frontline before backline, then starts over", async () => {
+        const { result, attacks } = run(
             teamWith({ 1: unit(100, 1), 4: unit(100, 1) }),
             teamWith({ 0: unit(5, 1) }),
         )
         await result
 
-        const playerAttackers = animate.mock.calls
-            .map(([attack]) => attack)
-            .filter(attack => attack.side === "team")
-            .map(attack => attack.attacker)
+        const playerAttackers = attacks().filter(a => a.unit.side === "team").map(a => a.unit.index)
         expect(playerAttackers).toEqual([1, 4, 1, 4, 1])
     })
 
-    it("stops when the battle is cancelled", async () => {
-        const { result, onUpdate } = run(
-            teamWith({ 0: unit(100, 1) }),
-            teamWith({ 0: unit(100, 1) }),
-            () => true,
+    it("only hits the backline once the frontline is gone", async () => {
+        const { result, attacks } = run(
+            teamWith({ 0: unit(500, 10) }),
+            teamWith({ 1: unit(25, 1), 5: unit(25, 1) }),
         )
+        await result
+
+        const targets = attacks().filter(a => a.unit.side === "team").map(a => a.target.index)
+        expect(targets).toEqual([1, 1, 1, 5, 5, 5])
+    })
+
+    it("stops when the battle is cancelled", async () => {
+        const { result, onUpdate } = run(teamWith({ 0: unit(100, 1) }), teamWith({ 0: unit(100, 1) }), () => true)
 
         expect(await result).toBe("cancelled")
         expect(onUpdate).not.toHaveBeenCalled()
+    })
+
+    it("never changes the teams it was given", async () => {
+        const team = teamWith({ 0: unit(100, 50) })
+        const enemy = teamWith({ 0: unit(60, 10) })
+        Object.freeze(team[0]); Object.freeze(enemy[0])
+
+        await run(team, enemy).result
+        expect(team[0].hp).toBe(100)
+        expect(enemy[0].hp).toBe(60)
+    })
+})
+
+describe("createBattle / battleSnapshot", () => {
+    it("turns slots into rows and columns and back", () => {
+        const battle = createBattle({ team: teamWith({ 2: unit(10, 1), 6: unit(20, 2) }), enemy: teamWith({ 0: unit(5, 1) }) })
+
+        expect(battle.teams[0].map(u => [u.row, u.col])).toEqual([["front", 2], ["back", 2]])
+        const snapshot = battleSnapshot(battle)
+        expect(snapshot.team[2]).toMatchObject({ hp: 10, maxHp: 10 })
+        expect(snapshot.team[6]).toMatchObject({ hp: 20 })
+        expect(snapshot.enemy[0]).toMatchObject({ hp: 5 })
+    })
+
+    it("counts both sides falling at once as a win: no enemies, no danger", () => {
+        const battle = createBattle({ team: teamWith({ 0: unit(10, 1) }), enemy: teamWith({ 0: unit(5, 1) }) })
+        battle.teams[0][0].hp = 0
+        battle.teams[1][0].hp = 0
+
+        expect(battleOutcome(battle)).toBe("win")
+    })
+
+    it("leaves dead units out of the snapshot", () => {
+        const battle = createBattle({ team: teamWith({ 0: unit(10, 1) }), enemy: teamWith({ 0: unit(5, 1) }) })
+        battle.teams[1][0].hp = 0
+
+        expect(battleSnapshot(battle).enemy[0]).toBeNull()
+        expect(battleOutcome(battle)).toBe("win")
+    })
+
+    it("gives real characters their skills", () => {
+        // Human knight (id 1): Shield Wall shields itself and the ally next to it
+        const battle = createBattle({
+            team: teamWith({ 0: getCharacterById(1), 1: unit(10, 1) }),
+            enemy: teamWith({ 0: unit(5, 1) }),
+        })
+        const events = startBattle(battle)
+
+        expect(events.filter(e => e.type === "status" && e.status === "shield").map(e => e.unit.index)).toEqual([0, 1])
+    })
+
+    it("a turn of a team without units does nothing", () => {
+        const battle = createBattle({ team: createEmptyTeam(), enemy: teamWith({ 0: unit(5, 1) }) })
+        expect(takeTurn(battle, 0)).toEqual([])
+        expect(battleOutcome(battle)).toBe("lose")
+    })
+})
+
+describe("hasLivingUnits", () => {
+    it("is false for an empty team only", () => {
+        expect(hasLivingUnits(createEmptyTeam())).toBe(false)
+        expect(hasLivingUnits(teamWith({ 7: unit(1, 1) }))).toBe(true)
     })
 })
 

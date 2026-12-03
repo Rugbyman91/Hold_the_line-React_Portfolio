@@ -3,7 +3,7 @@ import { GameContext } from "./GameContext"
 import { gameReducer, createInitialState } from "./gameReducer"
 import { getTier, getRerollCost } from "./rules"
 import { rollShopOptions } from "./shop"
-import { getEnemyFaction } from "../components/Functions/BattleFunctions"
+import { getEnemyFaction } from "./battle"
 import { STARTING_WAVE } from "./constants"
 
 export default function GameProvider({ children }) {

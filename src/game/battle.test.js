@@ -1,15 +1,16 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import {
-    battleMechanics,
+    runBattle,
+    applyAttack,
+    hasLivingUnits,
     selectAttacker,
     selectDefender,
     createEnemyTeam,
     getEnemyFaction,
-    createBattleTeam,
-} from "./BattleFunctions"
-import { getWave } from "../../Data/waveManager"
-import { factions } from "../../Data/Characters/characterManager"
-import { createEmptyTeam } from "../../game/rules"
+} from "./battle"
+import { getWave } from "../Data/waveManager"
+import { factions } from "../Data/Characters/characterManager"
+import { createEmptyTeam } from "./rules"
 
 afterEach(() => {
     vi.restoreAllMocks()
@@ -21,6 +22,14 @@ function teamWith(units) {
     const team = createEmptyTeam()
     Object.entries(units).forEach(([index, u]) => { team[index] = u })
     return team
+}
+
+function deepFreeze(value) {
+    if (value && typeof value === "object" && !Object.isFrozen(value)) {
+        Object.freeze(value)
+        Object.values(value).forEach(deepFreeze)
+    }
+    return value
 }
 
 describe("selectAttacker", () => {
@@ -62,42 +71,84 @@ describe("selectDefender", () => {
     })
 })
 
-describe("battleMechanics", () => {
-    const run = (player, enemy, isCancelled = () => false) => {
-        const setPlayerTeam = vi.fn()
-        const setEnemyTeam = vi.fn()
-        const animateAttack = vi.fn().mockResolvedValue()
-        const animateHit = vi.fn().mockResolvedValue()
-        const result = battleMechanics(
-            player, enemy, setPlayerTeam, setEnemyTeam,
-            animateAttack, animateHit, { current: null }, { current: 0 }, isCancelled
-        )
-        return { result, setPlayerTeam, setEnemyTeam, animateAttack }
+describe("applyAttack", () => {
+    it("lowers the defender's hp in a new team", () => {
+        const team = deepFreeze(teamWith({ 2: unit(30, 1) }))
+        const next = applyAttack(team, 2, 10)
+
+        expect(next[2].hp).toBe(20)
+        expect(team[2].hp).toBe(30)
+    })
+
+    it("removes the defender at 0 hp", () => {
+        const team = deepFreeze(teamWith({ 2: unit(10, 1) }))
+        expect(applyAttack(team, 2, 10)[2]).toBeNull()
+    })
+})
+
+describe("hasLivingUnits", () => {
+    it("is false for an empty team only", () => {
+        expect(hasLivingUnits(createEmptyTeam())).toBe(false)
+        expect(hasLivingUnits(teamWith({ 7: unit(1, 1) }))).toBe(true)
+    })
+})
+
+describe("runBattle", () => {
+    const run = (team, enemy, isCancelled = () => false) => {
+        const animate = vi.fn().mockResolvedValue()
+        const onUpdate = vi.fn()
+        const result = runBattle({
+            teams: deepFreeze({ team, enemy }),
+            animate,
+            onUpdate,
+            pause: () => Promise.resolve(),
+            isCancelled,
+        })
+        return { result, animate, onUpdate }
     }
 
     it("player attacks first and wins", async () => {
-        const player = teamWith({ 0: unit(100, 50) })
-        const enemy = teamWith({ 0: unit(60, 10) })
-        const { result, setPlayerTeam, animateAttack } = run(player, enemy)
+        const { result, animate, onUpdate } = run(
+            teamWith({ 0: unit(100, 50) }),
+            teamWith({ 0: unit(60, 10) }),
+        )
 
         expect(await result).toBe("win")
-        expect(animateAttack.mock.calls[0].slice(0, 3)).toEqual([0, 0, "team"])
+        expect(animate.mock.calls[0][0]).toEqual({ side: "team", attacker: 0, defender: 0 })
+        expect(animate.mock.calls[1][0]).toEqual({ side: "enemy", attacker: 0, defender: 0 })
         // enemy hit back once: 100 - 10
-        expect(setPlayerTeam.mock.lastCall[0][0].hp).toBe(90)
+        expect(onUpdate.mock.lastCall[0].team[0].hp).toBe(90)
+        expect(onUpdate.mock.lastCall[0].enemy[0]).toBeNull()
     })
 
     it("player loses when its team is wiped out", async () => {
-        const player = teamWith({ 0: unit(10, 1) })
-        const enemy = teamWith({ 0: unit(100, 50) })
+        const { result } = run(teamWith({ 0: unit(10, 1) }), teamWith({ 0: unit(100, 50) }))
+        expect(await result).toBe("lose")
+    })
 
-        expect(await run(player, enemy).result).toBe("lose")
+    it("attacks left to right, frontrow before backrow, then starts over", async () => {
+        const { result, animate } = run(
+            teamWith({ 1: unit(100, 1), 4: unit(100, 1) }),
+            teamWith({ 0: unit(5, 1) }),
+        )
+        await result
+
+        const playerAttackers = animate.mock.calls
+            .map(([attack]) => attack)
+            .filter(attack => attack.side === "team")
+            .map(attack => attack.attacker)
+        expect(playerAttackers).toEqual([1, 4, 1, 4, 1])
     })
 
     it("stops when the battle is cancelled", async () => {
-        const player = teamWith({ 0: unit(100, 1) })
-        const enemy = teamWith({ 0: unit(100, 1) })
+        const { result, onUpdate } = run(
+            teamWith({ 0: unit(100, 1) }),
+            teamWith({ 0: unit(100, 1) }),
+            () => true,
+        )
 
-        expect(await run(player, enemy, () => true).result).toBe("cancelled")
+        expect(await result).toBe("cancelled")
+        expect(onUpdate).not.toHaveBeenCalled()
     })
 })
 
@@ -129,16 +180,5 @@ describe("getEnemyFaction", () => {
 
     it("picks the only remaining faction", () => {
         expect(getEnemyFaction(factions.filter(f => f !== "dragon"))).toBe("dragon")
-    })
-})
-
-describe("createBattleTeam", () => {
-    it("copies every unit so the battle does not touch the original team", () => {
-        const original = teamWith({ 0: unit(10, 1) })
-        const battleTeam = createBattleTeam(original)
-
-        expect(battleTeam[0]).toEqual(original[0])
-        expect(battleTeam[0]).not.toBe(original[0])
-        expect(battleTeam[1]).toBeNull()
     })
 })

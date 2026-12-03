@@ -3,13 +3,15 @@
 ========================= */
 
 .character-container {
-  /* Both screens show 4 rows of card slots (shop / board / board / bench, or two boards).
+  /* Both screens show 4 rows of card slots (market / board / board / reserves, or two boards).
      The slot height is whatever is left of the screen height after the spacing:
-     --layout-spaces counts the --space gaps (margins, paddings, gaps) stacked vertically. */
+     --layout-spaces counts the --space gaps (margins, paddings, gaps) stacked vertically,
+     --layout-extra any fixed-height parts (borders, the battle's divider). */
   --layout-spaces: 13;
+  --layout-extra: 12px;
   --slot-h: clamp(
     44px,
-    min(11vw, calc((var(--screen-h) - var(--layout-spaces) * var(--space) - 8px) / 4)),
+    min(11vw, calc((var(--screen-h) - var(--layout-spaces) * var(--space) - var(--layout-extra)) / 4)),
     110px
   );
   --slot-w: calc(var(--slot-h) * 0.8);
@@ -23,16 +25,7 @@
 
   gap: var(--space);
 
-  width: min(1000px, 96%);
+  width: min(1100px, 96%);
   margin: var(--space) auto;
   padding: var(--space);
-
-  background-color: blue;
-  border-radius: clamp(12px, 3vh, 25px);
-}
-
-.wave-label {
-  margin: 0;
-  font-size: clamp(12px, 3vh, 20px);
-  white-space: nowrap;
 }

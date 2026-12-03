@@ -8,24 +8,36 @@ const BACKROW_FIRST = [...allIndexes.slice(ROW_SIZE), ...allIndexes.slice(0, ROW
 
 // A team in formation: frontrow (0-3) on top, backrow (4-7) below.
 // `mirrored` flips that for the enemy, so both frontrows face each other.
+// `rowLabels` (optional): one label per displayed row, shown left of the slots
+// (with an equally wide empty column on the right, so the slots stay centred).
 // `selected` is the { index, source } of the selected unit, if any.
-export default function Board({ units, source, mirrored = false, selected = null, ...slotProps }) {
+export default function Board({ units, source, mirrored = false, rowLabels = null, selected = null, ...slotProps }) {
     const order = mirrored ? BACKROW_FIRST : FRONTROW_FIRST
 
+    const grid = (
+        <div className="board-grid">
+            {order.map(index => (
+                <CharacterSlot
+                    key={index}
+                    unit={units[index]}
+                    index={index}
+                    source={source}
+                    isSelected={selected?.source === source && selected.index === index}
+                    {...slotProps}
+                />
+            ))}
+        </div>
+    )
+
+    if (!rowLabels) return grid
+
     return (
-        <div className="player-board">
-            <div className="character-board">
-                {order.map(index => (
-                    <CharacterSlot
-                        key={index}
-                        unit={units[index]}
-                        index={index}
-                        source={source}
-                        isSelected={selected?.source === source && selected.index === index}
-                        {...slotProps}
-                    />
-                ))}
+        <div className="board-with-labels">
+            <div className="board-labels">
+                {rowLabels.map((label, row) => <div key={row} className="board-label">{label}</div>)}
             </div>
+            {grid}
+            <div className="board-labels" aria-hidden="true" />
         </div>
     )
 }

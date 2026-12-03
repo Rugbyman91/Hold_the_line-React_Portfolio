@@ -6,14 +6,17 @@ import Board from '../components/Board'
 import CharacterSlot from '../components/CharacterSlot'
 import CharacterDetail from '../components/CharacterDetail'
 import Overlay from '../components/Overlay'
-import retryIcon from '../assets/images/retry.png'
-import goldIcon from '../assets/images/gold.png'
 import './gameScreen.css'
 import './Organiser.css'
 
+const ROW_LABELS = [
+    <span className="ribbon ribbon--terracotta">Frontline</span>,
+    <span className="ribbon ribbon--slate">Backline</span>,
+]
+
 export default function Organiser(){
 
-    const { team, bench, wallet, wave, shop, hasTeam, rerollCost } = useGame()
+    const { team, bench, shop, hasTeam, rerollCost } = useGame()
     const {
         startDrag, drop, tap, selected, selectedUnit, canSell, sellSelected, reroll, detailUnit, closeDetail,
     } = useUnitControls()
@@ -43,16 +46,16 @@ export default function Organiser(){
             )}
             <div className="character-container">
 
-                {/* Dropping a unit anywhere on the shop row sells it */}
-                <div className="slot-row"
+                {/* Dropping a unit anywhere on the market row sells it */}
+                <section className="slot-row panel-wood"
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={() => drop(null, "shop")}
                 >
                     <div className="slot-row-left">
-                        <h2 className="wave-label">Upcoming wave: {wave}</h2>
+                        <span className="ribbon">Market</span>
                         {canSell && (
-                            <button className="sell-button" onClick={sellSelected}>
-                                Sell <span className="gold">+{selectedUnit.sellValue}</span>
+                            <button className="forged forged--rust" onClick={sellSelected}>
+                                Sell <span className="coin">+{selectedUnit.sellValue}</span>
                             </button>
                         )}
                     </div>
@@ -60,24 +63,33 @@ export default function Organiser(){
                         {renderSlots(SHOP_SIZE, shop.offers, "shop", { showPrice: true })}
                     </div>
                     <div className="slot-row-right">
-                        <button className="retry-roll" onClick={reroll} aria-label={`Reroll shop (${rerollCost} gold)`}>
-                            <img src={retryIcon} alt='' />
-                            <span className='retry-roll-price'>{rerollCost}</span>
+                        <button className="forged forged--chip reroll" onClick={reroll} aria-label={`Reroll the market (${rerollCost} gold)`}>
+                            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                                <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+                            </svg>
+                            <span className="coin reroll-price">{rerollCost}</span>
                         </button>
-                        <span className="wallet">Wallet: {wallet} <img src={goldIcon} alt='Gold' /></span>
+                        <span className="slot-row-hint">First reroll each wave is free</span>
                     </div>
-                </div>
+                </section>
 
-                <Board units={team} source="team" selected={selected} {...slotProps} />
+                <section className="board-panel panel-moss">
+                    <Board units={team} source="team" rowLabels={ROW_LABELS} selected={selected} socketIcon {...slotProps} />
+                </section>
 
-                <div className="slot-row">
+                <section className="slot-row panel-slate bench-row">
+                    <div className="slot-row-left">
+                        <span className="ribbon">Reserves</span>
+                    </div>
                     <div className="slot-row-center">
                         {renderSlots(BENCH_SIZE, bench, "bench")}
                     </div>
                     <div className="slot-row-right">
-                        {hasTeam && <Link to="/battle" className="start-battle">Start Battle</Link>}
+                        {hasTeam
+                            ? <Link to="/battle" className="forged forged--blade">To battle</Link>
+                            : <button className="forged forged--blade" disabled title="Place a unit on the board first">To battle</button>}
                     </div>
-                </div>
+                </section>
             </div>
         </>
     )

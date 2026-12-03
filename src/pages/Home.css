@@ -1,135 +1,199 @@
 /* =========================
-   HOME PAGE
+   HOME (faction selection)
 ========================= */
 
-.home-background{
-  margin-left: clamp(10px, 2vw, 20px);
-  margin-top: clamp(8px, 5vh, 10vh);
+.home {
+  /* The banners take the height left over by the title, the counter and the buttons */
+  --banner-h: clamp(110px, calc(var(--screen-h) - 240px), 250px);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 2.4vh, 22px);
+
+  height: 100%;
+  padding: clamp(8px, 3vh, 26px) clamp(12px, 3vw, 40px);
 }
-.home-background h1{
-  text-decoration: underline;
-  font-size: clamp(22px, 6vh, 32px);
-  margin: 0 0 clamp(8px, 3vh, 5vh);
+
+.home-title {
+  margin: 0;
+  font-size: clamp(14px, 3.4vh, 24px);
+  letter-spacing: 0.24em;
+  padding: 0.35em 2.2em;
+  clip-path: polygon(0 0, 100% 0, 95% 50%, 100% 100%, 0 100%, 5% 50%);
+}
+
+/* Factions to lead:  −  1 / 2  + */
+.faction-amount {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2vw, 18px);
+  padding: clamp(4px, 1.2vh, 10px) 22px;
+}
+
+.faction-amount-label {
+  font-size: clamp(12px, 2.2vh, 15px);
+  color: var(--c-text-dim);
+}
+
+.faction-amount .forged--chip {
+  --forged-h: clamp(30px, 6vh, 44px);
+  font-family: var(--font-body);
+  font-size: clamp(16px, 3vh, 22px);
+}
+
+.faction-amount-count {
+  min-width: 64px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(16px, 3vh, 22px);
+}
+
+.faction-amount-of {
+  color: #8f7a5a;
 }
 
 /* =========================
-   FACTION HOME PAGE
+   BANNERS
 ========================= */
 
-.faction-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+.banners {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
 
-  margin-top: clamp(12px, 5vh, 60px);
-  gap: clamp(10px, min(4vw, 4vh), 50px);
-  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.8vw, 22px);
+  padding: clamp(8px, 2vh, 20px) clamp(10px, 2vw, 30px);
 }
 
-.faction-navigation button {
-  background-color: blue;
+.banner {
+  position: relative;
+  width: min(calc(var(--banner-h) * 0.53), 12vw);
+  aspect-ratio: 132 / 250;
+  padding: 0;
 
-  padding: clamp(8px, 2.5vh, 20px) clamp(20px, 4vw, 40px);
-
-  color: rgb(248, 213, 14);
-  font-weight: bold;
-  font-size: clamp(14px, 2vw, 18px);
-
-  text-decoration: none;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  min-height: clamp(34px, 9vh, 45px);
-  width: fit-content;
-
-  border-radius: 5px;
+  border: none;
+  background: none;
   cursor: pointer;
+  transition: transform 0.15s;
 }
 
-.faction-amount{
+.banner.is-selected {
+  transform: translateY(-8px);
+}
+
+.banner:focus-visible {
+  outline: 2px solid #ffd9a0;
+  outline-offset: 4px;
+}
+
+/* Wooden rod the cloth hangs from */
+.banner-rod {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  top: 0;
+  height: 4%;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #8a6a46, #5b4129);
+  box-shadow: 0 2px 0 #1a120c;
+}
+
+/* Edge = outline (gold when selected), cloth sits 3px inside it, both cut into a pennant */
+.banner-edge,
+.banner-cloth {
+  clip-path: polygon(0 0, 100% 0, 100% 84%, 50% 100%, 0 84%);
+}
+
+.banner-edge {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  top: 2.5%;
+  bottom: 0;
+  background: #2a1d12;
+}
+
+.banner.is-selected .banner-edge {
+  background: var(--c-gold);
+}
+
+.banner-cloth {
+  position: absolute;
+  inset: 3px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8%;
+  padding-top: 18%;
+
+  background: linear-gradient(180deg, var(--cloth-top), var(--cloth-bottom));
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.35);
+}
+
+/* Faction icon, coloured through a mask */
+.banner-icon {
+  width: 56%;
+  aspect-ratio: 1;
+  background: var(--accent);
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
+}
+
+.banner-name {
+  padding: 0.3em 1.2em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(8px, calc(var(--banner-h) * 0.056), 14px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+
+  color: var(--accent-text);
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 90% 50%, 100% 100%, 0 100%, 10% 50%);
+}
+
+.banner-check {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  transform: translateX(-50%);
+  width: 24%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 2px solid #1a120c;
+}
+
+.banner-check svg {
+  width: 60%;
+  fill: none;
+  stroke: #1a1206;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* =========================
+   ACTIONS
+========================= */
+
+.home-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-left: clamp(20px, 6vw, 60px);
+  gap: clamp(12px, 2vw, 22px);
 }
 
-.faction-amount button{
-  background-color: grey;
-  color: navy;
-  border: #ffd700 solid 1px;
-  font-size: large;
-  border-radius: 10px;
-}
-.faction-amount span{
-  font-weight: bold;
-}
-.chosen-faction-container{
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.chosen-faction-container p{
-  padding: 10px;
-  background-color: rgb(85, 46, 13);
-  color: white;
-  border: #ffd700 solid 1px;
-  border-radius: 8px;
-}
-
-.chosen-faction-container span{
-  padding: 10px 20px;
-  border-radius: 5px;
-  font-weight: bolder;
-  font-size: larger;
-}
-
-.human{
-  background-color: rgb(60, 103, 194);
-  border: grey solid 2px;
-  color: #f5dd02;  
-}
-.elf{
-  background-color: green;
-  border: #ffd700 solid 2px;
-  color: rgb(87, 28, 1);  
-}
-.dwarf{
-  background-color: navy;
-  border: #ffd700 solid 2px;
-  color: silver;  
-
-}
-.orc{
-  background-color: rgb(83, 128, 0);
-  border: rgb(170, 29, 11) solid 2px;
-  color: rgb(170, 29, 11);  
-
-}
-.beast{
-  background-color: rgb(117, 44, 11);
-  border: black solid 2px;
-  color: wheat;  
-
-}
-.undead{
-  background-color: grey;
-  border: black solid 2px;
-  color: purple;  
-
-}
-.dragon{
-  background-color: purple;
-  border: silver solid 2px;
-  color: #ffd700;  
-
-}
-
-.bottom-buttons{
-  display: flex;
-  gap: 40px;
-  justify-content: center;
-  margin-top: clamp(12px, 5vh, 40px);
+.home-hint {
+  font-size: clamp(11px, 2vh, 13px);
+  color: var(--c-text-muted);
 }

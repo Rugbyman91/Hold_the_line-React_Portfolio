@@ -1,135 +1,89 @@
-.start-battle,
-.sell-button {
-  font-weight: bold;
-  font-size: clamp(12px, 2.6vh, 18px);
-  text-decoration: none;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-
-  min-height: clamp(30px, 7vh, 45px);
-  padding: 4px clamp(10px, 2vw, 20px);
-
-  border-radius: 5px;
-  border: 2px solid yellow;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.start-battle {
-  background-color: purple;
-  color: yellow;
-}
-
-.sell-button {
-  background-color: rgb(150, 30, 30);
-  color: white;
-  font-family: inherit;
-}
-
-.sell-button .gold {
-  margin-top: 0;
-  width: auto;
-  min-width: 1.6em;
-  height: 1.6em;
-  font-size: 0.75em;
-}
-
-.wallet {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  font-size: clamp(11px, 2.4vh, 14px);
-  white-space: nowrap;
-}
-
-.wallet img {
-  width: clamp(14px, 3vh, 20px);
-  max-height: 20px;
-}
-
-.retry-roll {
-  position: relative;
-  display: flex;
-  padding: 4px;
-
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.retry-roll img {
-  height: clamp(20px, 5vh, 28px);
-}
-
-.retry-roll-price {
-  position: absolute;
-
-  right: -6px;
-  bottom: -6px;
-
-  width: 65%;
-  height: 65%;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  font-size: clamp(10px, 2.2vh, 14px);
-  z-index: 2;
-
-  background-image: url('../assets/images/gold.png');
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-}
-
 /* =========================
-   SLOT ROWS (shop + bench)
+   SLOT ROWS (market + reserves)
 ========================= */
 
 /* Three columns: the slots exactly centred (in line with the board below),
-   extra controls left and right of them */
+   label and controls left and right of them */
 .slot-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  column-gap: clamp(8px, 2vw, 25px);
+  column-gap: clamp(8px, 2vw, 24px);
 
   width: 100%;
-  padding: var(--space) clamp(10px, 2vw, 25px);
-
-  background-color: gray;
-  border-radius: clamp(10px, 3vh, 20px);
+  padding: var(--space) clamp(10px, 2vw, 24px);
 }
 
 .slot-row-left,
 .slot-row-right {
   display: flex;
   align-items: center;
-  gap: clamp(6px, 1.5vw, 16px);
+  gap: clamp(8px, 1.5vw, 16px);
   min-width: 0;
 }
 
 .slot-row-left {
   grid-column: 1;
-  justify-content: space-between; /* wave label at the edge, sell button next to the slots */
+  justify-content: space-between; /* label at the edge, sell button next to the slots */
 }
 
 .slot-row-center {
   grid-column: 2;
   display: flex;
-  gap: clamp(8px, 2vw, 25px); /* same as the board's column gap */
+  gap: clamp(8px, 2vw, 22px); /* same as the board's column gap */
 }
 
 .slot-row-right {
   grid-column: 3;
-  justify-content: space-between; /* reroll next to the slots, wallet at the edge */
+  justify-content: flex-start;
 }
 
-.slot-row-right .start-battle {
+.slot-row-right .forged--blade {
   margin-left: auto;
+}
+
+.slot-row-hint {
+  font-size: clamp(10px, 1.8vh, 13px);
+  color: var(--c-text-muted);
+}
+
+/* Reserves: grey sockets on slate */
+.bench-row {
+  --socket-edge: #7b8791;
+}
+
+/* =========================
+   REROLL
+========================= */
+
+.reroll {
+  flex-shrink: 0;
+}
+
+.reroll svg {
+  width: 45%;
+  height: 45%;
+}
+
+.reroll-price {
+  position: absolute;
+  right: -7px;
+  bottom: -6px;
+  font-size: clamp(9px, 1.8vh, 11px);
+  border: 1.5px solid #1a120c;
+}
+
+/* =========================
+   BOARD PANEL
+========================= */
+
+.board-panel {
+  --socket-edge: var(--c-moss-edge);
+  width: 100%;
+  padding: var(--space);
+}
+
+/* Narrow or low screens: the hint text takes room the buttons need */
+@media (max-width: 900px), (max-height: 500px) {
+  .slot-row-hint { display: none; }
 }

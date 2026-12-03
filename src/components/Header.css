@@ -5,35 +5,93 @@
 header {
   height: var(--header-h);
   flex-shrink: 0;
-  background-color: gray;
 
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding: 0 clamp(10px, 3vw, 20px);
+  gap: 16px;
+  padding: 0 clamp(12px, 3vw, 32px);
+
+  background-color: var(--c-bg-deep);
+  border-bottom: 2px solid var(--c-line);
+  box-shadow: 0 2px 0 #24180f;
 }
 
 .game-title {
-  color: black;
-  font-weight: bolder;
-  font-size: clamp(16px, 4vh, 20px);
-  font-style: italic;
+  grid-column: 1;
+  justify-self: start;
+
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(16px, 3.4vh, 26px);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--c-gold);
 }
 
-.header-button {
-  margin-left: auto;
+/* Wave X of 20 + one pip per wave */
+.wave-progress {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
 
+.wave-progress-label {
+  font-family: var(--font-display);
+  font-size: clamp(10px, 2vh, 13px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--c-text-dim);
+}
+
+.wave-progress-enemy {
+  color: #d98a63;
+}
+
+.wave-progress-pips {
+  display: flex;
+  gap: 4px;
+}
+
+.wave-pip {
+  width: clamp(8px, 1.2vw, 14px);
+  height: 6px;
+  border-radius: 4px 2px 4px 2px;
+  background: var(--c-line);
+}
+
+.wave-pip.is-done { background: var(--c-gold); }
+.wave-pip.is-current { background: #f3cd72; box-shadow: 0 0 6px rgba(243, 205, 114, 0.7); }
+
+.header-right {
+  grid-column: 3;
+  justify-self: end;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 14px;
+}
 
-  width: calc(var(--header-h) * 0.7);
-  height: calc(var(--header-h) * 0.7);
-  padding: 0;
+.wallet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px 5px 8px;
 
-  background-color: white;
-  color: rgb(65, 63, 63);
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
+  font-weight: 700;
+  font-size: clamp(14px, 2.6vh, 18px);
+  white-space: nowrap;
+
+  background: #2b1e14;
+  border: 1px solid var(--c-wood-edge);
+  border-radius: 20px 14px 18px 12px;
+}
+
+/* Low screens: the pips don't fit, the label is enough */
+@media (max-height: 500px) {
+  .wave-progress-pips { display: none; }
 }

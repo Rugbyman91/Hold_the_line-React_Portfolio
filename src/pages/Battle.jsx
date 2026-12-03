@@ -14,27 +14,42 @@ const SPEEDS = [
 
 export default function Battle(){
     const boardRef = useRef(null)
-    const { teams, result, wave, setSpeed } = useBattle(boardRef)
+    const { teams, result, wave, reward, enemyFaction, speed, setSpeed } = useBattle(boardRef)
 
     return(
         <>
             {result && (
                 <Overlay>
-                    <BattleResult result={result} />
+                    <BattleResult result={result} wave={wave} reward={reward} enemyFaction={enemyFaction} />
                 </Overlay>
             )}
 
-            <div className="character-container battle-container" ref={boardRef}>
-                <h2 className="wave-label">Wave: {wave}</h2>
+            <div className="character-container battle-container">
+                <section className="battle-field panel-moss" ref={boardRef}>
+                    <span className="ribbon ribbon--terracotta battle-ribbon battle-ribbon--enemy">{enemyFaction} horde</span>
+                    <span className="ribbon ribbon--slate battle-ribbon battle-ribbon--team">Your army</span>
 
-                <Board units={teams.enemy} source="enemy" mirrored />
-                <Board units={teams.team} source="team" />
+                    <div className="battle-speed" role="group" aria-label="Battle speed">
+                        {SPEEDS.map(({ label, multiplier }) => (
+                            <button
+                                key={label}
+                                className={`forged forged--chip ${speed === multiplier ? "is-active" : ""}`}
+                                aria-pressed={speed === multiplier}
+                                onClick={() => setSpeed(multiplier)}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
 
-                <div className='battle-speed'>
-                    {SPEEDS.map(({ label, multiplier }) => (
-                        <button key={label} onClick={() => setSpeed(multiplier)}>{label}</button>
-                    ))}
-                </div>
+                    <Board units={teams.enemy} source="enemy" mirrored />
+
+                    <div className="the-line" aria-hidden="true">
+                        <span className="ribbon">The line</span>
+                    </div>
+
+                    <Board units={teams.team} source="team" />
+                </section>
             </div>
         </>
     )

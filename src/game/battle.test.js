@@ -114,8 +114,8 @@ describe("runBattle", () => {
         )
 
         expect(await result).toBe("win")
-        expect(animate.mock.calls[0][0]).toEqual({ side: "team", attacker: 0, defender: 0 })
-        expect(animate.mock.calls[1][0]).toEqual({ side: "enemy", attacker: 0, defender: 0 })
+        expect(animate.mock.calls[0][0]).toEqual({ side: "team", attacker: 0, defender: 0, damage: 50 })
+        expect(animate.mock.calls[1][0]).toEqual({ side: "enemy", attacker: 0, defender: 0, damage: 10 })
         // enemy hit back once: 100 - 10
         expect(onUpdate.mock.lastCall[0].team[0].hp).toBe(90)
         expect(onUpdate.mock.lastCall[0].enemy[0]).toBeNull()

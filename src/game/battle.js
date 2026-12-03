@@ -54,7 +54,7 @@ export function applyAttack(team, defenderIndex, damage) {
 }
 
 // Plays out a battle turn by turn. Timing and visuals are injected so this stays testable:
-// - animate({ side, attacker, defender }) runs before a hit is applied
+// - animate({ side, attacker, defender, damage }) runs before a hit is applied
 // - onUpdate(teams) receives the new { team, enemy } after every hit
 // - pause() runs between turns, isCancelled() stops the battle (e.g. page left)
 // Resolves to "win", "lose" or "cancelled".
@@ -71,10 +71,10 @@ export async function runBattle({ teams: startTeams, animate, onUpdate, pause, i
         if (attacker === null || defender === null) {
             nextAttacker[side] = 0
         } else {
-            await animate({ side, attacker, defender })
+            const damage = teams[side][attacker].strength
+            await animate({ side, attacker, defender, damage })
             if (isCancelled()) return "cancelled"
 
-            const damage = teams[side][attacker].strength
             teams = { ...teams, [opponent]: applyAttack(teams[opponent], defender, damage) }
             onUpdate(teams)
             nextAttacker[side] = attacker + 1

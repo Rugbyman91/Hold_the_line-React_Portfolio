@@ -1,103 +1,88 @@
 /* =========================
-     How To Play
+   HOW TO PLAY (parchment scroll)
 ========================= */
 
-.HowToPlay{
-  background-color: wheat;
-  width: 75vw;
+.HowToPlay {
+  width: min(900px, 75vw);
+  margin: clamp(12px, 5vh, 40px) 0;
+  padding: clamp(16px, 3vh, 28px) clamp(16px, 3vw, 40px);
+
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px;
-  border-radius: 15px;
-  margin-top: 40px;
+
+  color: var(--c-ink);
+  background: linear-gradient(180deg, #ecdfc2, #dcc79c);
+  border: 2px solid #8a6a46;
+  border-radius: 30px 18px 34px 20px / 20px 32px 18px 28px;
+  box-shadow: 0 10px 0 #0f0a06, 0 20px 40px rgba(0, 0, 0, 0.6);
 }
 
-.HowToPlay h1{
-  text-decoration: underline;
+.HowToPlay h1 {
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
 }
 
-.HowToPlay p{
-  max-width: 40vw;
-  
-  padding-left: 20px;
-  text-indent: -15px;
+.HowToPlay p {
+  max-width: 640px;
+  line-height: 1.5;
 }
 
-.HowToPlay ul{
-  max-width: 50vw;
+.HowToPlay ul {
+  max-width: 680px;
+  line-height: 1.5;
 }
 
-.HowToPlay li{
+.HowToPlay li {
   padding-bottom: 10px;
 }
 
-.HowToPlay-image{
-  width: 60vw;
-  padding: 30px;
+.HowToPlay hr {
+  width: 80%;
+  margin: 18px 0;
+  border: none;
+  border-top: 2px solid rgba(58, 42, 29, 0.25);
 }
 
-.card-explanation{
-  margin: 10px 0px;
-  width: 40vw;
+.HowToPlay-image {
+  width: min(720px, 100%);
+  padding: 20px 0;
+}
+
+.card-explanation {
   display: flex;
+  align-items: center;
   gap: 20px;
+  max-width: 640px;
 }
 
-.red{
-  background-color: red;
-  padding: 3px;
-  border-radius: 4px;
+.htp-tag {
+  padding: 2px 8px;
+  border-radius: 6px 4px 7px 3px;
+  font-weight: 700;
 }
 
-.purple{
-  background-color: purple;
-  color: white;
-  padding: 3px;
-  border-radius: 4px;
+.htp-tag--red { background: #b33a2e; color: #fff; }
+.htp-tag--purple { background: #6b3a8f; color: #fff; }
+.htp-tag--green { background: #3f5a2e; color: #f1ead6; }
+.htp-tag--orange { background: #c8641f; color: #fff; }
+.htp-tag--gold { background: var(--c-gold); color: #1a1206; }
+.htp-tag--blue { background: var(--c-slate-blue); color: #fff; }
+
+.htp-close {
+  color: #6b5640;
+  font-style: italic;
 }
 
-.green{
-  background-color: greenyellow;
-  padding: 3px;
-  border-radius: 4px;
-}
-
-.orange{
-  background-color: orange;
-  padding: 3px;
-  border-radius: 4px;
-}
-
-.yellow{
-  background-color: gold;
-  padding: 3px;
-  border-radius: 4px;
+.htp-credits {
+  margin-top: 16px;
+  font-size: 12px;
+  color: #6b5640;
 }
 
 /* Narrow screens: How to play uses (almost) the full width */
 @media (max-width: 900px) {
   .HowToPlay {
     width: 94vw;
-    padding: 12px;
-  }
-
-  .HowToPlay p,
-  .HowToPlay ul,
-  .card-explanation {
-    max-width: none;
-    width: auto;
-  }
-
-  .HowToPlay-image {
-    width: 85vw;
-    padding: 10px 0;
-  }
-}
-
-/* Low screens (phone in landscape) */
-@media (max-height: 500px) {
-  .HowToPlay {
-    margin-top: 12px;
   }
 }

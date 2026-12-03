@@ -3,6 +3,7 @@
 
 const ATTACK_DURATION = 400
 const HIT_DURATION = 300
+const DAMAGE_DURATION = 900 // the number keeps floating a bit after the hit flash
 const LUNGE_DISTANCE = 0.85 // how far the attacker moves towards its target
 
 const opponentOf = source => (source === "team" ? "enemy" : "team")
@@ -33,9 +34,18 @@ export async function animateAttack(attackerIndex, defenderIndex, source, boardR
     attacker.classList.remove("attacking")
 }
 
-export async function animateHit(defenderIndex, source, boardRef, speedRef) {
+export async function animateHit(defenderIndex, source, damage, boardRef, speedRef) {
     const defender = findUnit(boardRef, defenderIndex, opponentOf(source))
     if (!defender) return
+
+    // Floating "−damage" over the defender; it removes itself when its animation ends
+    const number = document.createElement("span")
+    number.className = "damage-number"
+    number.textContent = `−${damage}`
+    number.style.setProperty("--damage-duration", `${DAMAGE_DURATION * speedRef.current}ms`)
+    number.addEventListener("animationend", () => number.remove())
+    setTimeout(() => number.remove(), DAMAGE_DURATION * speedRef.current + 200) // in case no animation runs
+    defender.appendChild(number)
 
     defender.classList.add("hit")
     await wait(HIT_DURATION * speedRef.current)

@@ -3,203 +3,228 @@
 ========================= */
 
 .character-slot {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
-    width: var(--slot-w);
-    height: var(--slot-h);
-    flex: 0 0 auto;
-    padding: 2px;
+  width: var(--slot-w);
+  height: var(--slot-h);
+  flex: 0 0 auto;
 
-    background-color: white;
-    border-radius: 8px;
-    overflow: visible;
+  /* hand-cut sockets: every slot is rounded a little differently */
+  border-radius: 12px 8px 14px 9px;
 }
 
-.character-slot.interactive {
-    cursor: pointer;
+.character-slot:nth-child(5n + 2) { border-radius: 9px 13px 8px 12px; }
+.character-slot:nth-child(5n + 3) { border-radius: 13px 10px 9px 14px; }
+.character-slot:nth-child(5n + 4) { border-radius: 8px 12px 13px 10px; }
+.character-slot:nth-child(5n + 5) { border-radius: 11px 9px 12px 13px; }
+
+.character-slot.is-empty {
+  border: 2px solid var(--socket-edge, rgba(255, 240, 210, 0.22));
+  background: rgba(10, 8, 6, 0.3);
 }
 
-.character-slot.selected {
-    outline: 3px solid #ffd700;
-    outline-offset: 2px;
-    box-shadow: 0 0 12px 2px rgba(255, 215, 0, 0.9);
+.character-slot.is-interactive {
+  cursor: pointer;
 }
 
 .character-slot:focus-visible {
-    outline: 3px solid white;
-    outline-offset: 2px;
+  outline: 3px solid #ffd9a0;
+  outline-offset: 3px;
 }
 
-.character-slot.evolved {
-    background: linear-gradient(135deg, #fff4a3, #ffd700, #b8860b);
-    border: 2px solid #fff1a8;
-    box-shadow:
-        0 0 6px rgba(255, 215, 0, 0.8),
-        inset 0 0 8px rgba(255, 255, 255, 0.5);
-}
-
-.character-slot.normal{
-  background: linear-gradient(135deg, #f5faff, #dceeff, #c5ddf5);
-    border: 2px solid #8eb8dc;
-    border-radius: 8px;
-
-    box-shadow:
-        0 1px 4px rgba(40, 90, 130, 0.25),
-        inset 0 0 5px rgba(255, 255, 255, 0.7);
+.socket-icon {
+  width: 36%;
+  fill: none;
+  stroke: var(--socket-edge, rgba(255, 240, 210, 0.22));
+  stroke-width: 1.6;
 }
 
 /* =========================
-   CHARACTER NAME
+   FOIL CARD
 ========================= */
 
-.character-slot h4 {
-  margin: 0;
-
-  font-size: var(--card-font);
-  line-height: 1.15;
-  text-align: center;
-
-  white-space: nowrap;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* =========================
-   CHARACTER IMAGE
-========================= */
-
-/* The picture takes all the height left under the name; the stats are laid on top of it */
+/* The metal frame is the card's background, the face sits 3px inside it */
 .card {
+  --card-frame: linear-gradient(160deg, #b9cbe0 0%, #5c7ea6 40%, #2b4669 75%, #7d9cc0 100%);
+  --card-band: linear-gradient(90deg, #1c3250, #2a4a70, #1c3250);
+  --card-band-text: #e6eef8;
+  --card-sheen: rgba(140, 175, 220, 0.38);
+
   position: relative;
-  flex: 1;
-  min-height: 0;
   width: 100%;
-  margin-top: 1px;
+  height: 100%;
+  padding: 3px;
+
+  border-radius: inherit;
+  background: var(--card-frame);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
 }
 
-.card img {
+.is-evolved .card {
+  --card-frame: linear-gradient(160deg, #fff4c4 0%, #e8b84e 40%, #9a6b1c 75%, #f6d98a 100%);
+  --card-band: linear-gradient(90deg, #7a5214, #b8862e, #7a5214);
+  --card-band-text: #fff6dc;
+  --card-sheen: rgba(255, 220, 130, 0.48);
+}
+
+.is-enemy .card {
+  --card-band: linear-gradient(90deg, #6e2f18, #9c4a2a, #6e2f18);
+  --card-band-text: #fdebd9;
+}
+
+.is-selected .card {
+  outline: 2px solid var(--c-text);
+  outline-offset: 3px;
+}
+
+.card-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
 
+  overflow: hidden;
+  border-radius: 7px 5px 8px 4px;
+  background: #0f0a06;
+}
+
+.card-name {
+  flex-shrink: 0;
+  padding: 2px 2px 3px;
+
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--card-font);
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  color: var(--card-band-text);
+  background: var(--card-band);
+}
+
+.card-face img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   object-fit: cover;
-  border-radius: 4px;
   display: block;
 }
 
+/* Foil: two diagonal streaks of light across the card */
+.card-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    125deg,
+    var(--card-sheen) 0%, transparent 26%,
+    transparent 52%, color-mix(in srgb, var(--card-sheen) 55%, transparent) 62%, transparent 74%
+  );
+}
+
 /* =========================
-   CHARACTER STATS
+   STATS (on the picture's corners)
 ========================= */
 
-/* Row over the bottom of the picture, pushed slightly past its corners */
-.card-details {
+.stat-badge {
   position: absolute;
-  left: calc(var(--slot-h) * -0.04);
-  right: calc(var(--slot-h) * -0.04);
-  bottom: calc(var(--slot-h) * -0.04);
+  bottom: calc(var(--slot-h) * -0.05);
+  width: calc(var(--slot-h) * 0.28);
+  height: calc(var(--slot-h) * 0.27);
 
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none; /* taps and drags go to the card */
+}
 
+.stat-badge--hp { left: calc(var(--slot-h) * -0.05); }
+.stat-badge--strength { right: calc(var(--slot-h) * -0.05); }
+
+.stat-badge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stat-badge-value {
+  position: relative;
+  padding-bottom: 8%;
+  font-weight: 700;
   font-size: var(--card-font);
-  font-weight: bold;
-  pointer-events: none; /* taps and drags go to the card itself */
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
 }
 
-.hp {
-  background-image: url('../assets/images/heart.png');
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-
-  color: greenyellow;
-
-  width: calc(var(--slot-h) * 0.25);
-  height: calc(var(--slot-h) * 0.25);
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.gold{
-  background-image: url('../assets/images/gold.png');
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-
-  color: black;
-
-  width: calc(var(--slot-h) * 0.2);
-  height: calc(var(--slot-h) * 0.2);
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.strength{
-  background-image: url('../assets/images/shield.png');
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-
-  color: black;
-
-  width: calc(var(--slot-h) * 0.25);
-  height: calc(var(--slot-h) * 0.25);
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.card-price {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--slot-h) * -0.04);
+  transform: translateX(-50%);
+  font-size: var(--card-font);
+  border: 2px solid #1a120c;
+  pointer-events: none;
 }
 
 /* =========================
-     ATTACK ANIMATIONS
+   BATTLE ANIMATIONS
 ========================= */
 
 .attacking {
-    animation: attack 0.4s ease-in-out;
-    z-index: 10;
+  animation: attack 0.4s ease-in-out;
+  z-index: 10;
 }
 
 @keyframes attack {
-    0% {
-        transform: scale(1) rotate(0deg);
-    }
-
-    30% {
-        transform: scale(1.1) rotate(var(--angle));
-    }
-
-    70% {
-        transform:
-            translate(var(--move-x), var(--move-y))
-            scale(1.1)
-            rotate(var(--angle));
-    }
-
-    100% {
-        transform: translate(0, 0) scale(1);
-    }
+  0% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(1.1) rotate(var(--angle)); }
+  70% { transform: translate(var(--move-x), var(--move-y)) scale(1.1) rotate(var(--angle)); }
+  100% { transform: translate(0, 0) scale(1); }
 }
 
 .hit {
-    position: relative;
-    filter: brightness(1.3);
-    transform: scale(1.05);
+  filter: brightness(1.3);
+  transform: scale(1.05);
 }
 
 .hit::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: red;
-    opacity: 0.6;
-    border-radius: inherit;
-    pointer-events: none;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(200, 40, 30, 0.55);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Floating damage number, added by battleAnimations */
+.damage-number {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  z-index: 20;
+  transform: translateX(-50%);
+
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(14px, calc(var(--slot-h) * 0.22), 24px);
+  color: #ffd9c9;
+  text-shadow: 0 2px 0 #5c1610, 0 0 8px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+
+  animation: damage-float var(--damage-duration, 0.6s) ease-out forwards;
+}
+
+@keyframes damage-float {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, 0) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -18px) scale(1); }
 }

@@ -5,14 +5,37 @@
 /* The game is a fixed screen (no page scroll) that scales with the viewport HEIGHT as well
    as its width, so it fits a desktop window, the itch.io embed and a phone in landscape. */
 :root {
-  --header-h: clamp(36px, 9vh, 64px);
-  --header-h: clamp(36px, 9dvh, 64px);
-  --footer-h: 32px;
+  --header-h: clamp(40px, 10vh, 78px);
+  --header-h: clamp(40px, 10dvh, 78px);
+  --footer-h: 28px;
   --screen-h: calc(100vh - var(--header-h) - var(--footer-h));
   --screen-h: calc(100dvh - var(--header-h) - var(--footer-h));
 
   /* Spacing that shrinks on low screens */
   --space: clamp(4px, 1.6vh, 14px);
+
+  /* "War table" palette */
+  --c-bg: #1a120c;
+  --c-bg-deep: #120c08;
+  --c-line: #3b2918;
+  --c-text: #efe2c6;
+  --c-text-dim: #cdb892;
+  --c-text-muted: #b19f80;
+  --c-ink: #3a2a1d;
+  --c-parchment: #dcc79c;
+  --c-wood: linear-gradient(180deg, #46321f, #382718);
+  --c-wood-edge: #5b4129;
+  --c-slate: linear-gradient(180deg, #4a535c, #3a4249);
+  --c-slate-edge: #5f6a74;
+  --c-moss: radial-gradient(ellipse at 50% 45%, #2f4227 0%, #263620 55%, #1c2918 100%);
+  --c-moss-edge: #52693f;
+  --c-terracotta: #9c4a2a;
+  --c-slate-blue: #4f7590;
+  --c-gold: #d9a441;
+  --c-gold-coin: radial-gradient(circle at 35% 35%, #fbe3a0, #d9a441 60%, #9a6b1c);
+
+  --font-display: "Cinzel", Georgia, serif;
+  --font-body: "Inter", Arial, sans-serif;
 }
 
 /* Low screens (phone in landscape): drop the footer, every pixel counts */
@@ -28,7 +51,9 @@
 
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
+  font-family: var(--font-body);
+  background-color: var(--c-bg);
+  color: var(--c-text);
 }
 
 .layout {
@@ -46,27 +71,184 @@ main {
 }
 
 /* =========================
-   SHARED BUTTON (home, battle result)
+   PANELS (organic, slightly uneven corners)
 ========================= */
 
-.start-run {
-    background-color: purple;
-    color: yellow;
-    font-weight: bold;
-    font-size: clamp(14px, 2vw, 18px);
-    text-decoration: none;
+.panel-wood,
+.panel-slate,
+.panel-moss {
+  box-shadow: inset 0 1px 0 rgba(255, 230, 190, 0.08), 0 4px 0 #0f0a06;
+}
 
-    display: flex;
-    justify-content: center;
-    align-items: center;
+.panel-wood {
+  background: var(--c-wood);
+  border: 1px solid var(--c-wood-edge);
+  border-radius: 26px 16px 30px 18px / 18px 28px 16px 24px;
+}
 
-    min-width: clamp(120px, 20vw, 160px);
-    min-height: clamp(40px, 11vh, 65px);
-    cursor: pointer;
+.panel-slate {
+  background: var(--c-slate);
+  border: 1px solid var(--c-slate-edge);
+  border-radius: 18px 30px 16px 26px / 24px 16px 28px 18px;
+}
 
-    border-radius: 5px;
-    border: 2px solid yellow;
-    padding: 10px clamp(14px, 3vw, 20px);
+.panel-moss {
+  background: var(--c-moss);
+  border: 2px solid var(--c-wood-edge);
+  border-radius: 44px 28px 50px 32px / 30px 46px 28px 40px;
+  box-shadow: inset 0 0 60px rgba(10, 20, 8, 0.6), 0 4px 0 #0f0a06;
+}
 
-    white-space: nowrap;
+/* =========================
+   RIBBON LABELS (notched ends)
+========================= */
+
+.ribbon {
+  display: inline-block;
+  padding: 0.35em 1.5em;
+
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(10px, 2.2vh, 14px);
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+
+  color: var(--ribbon-fg, var(--c-ink));
+  background: var(--ribbon-bg, var(--c-parchment));
+  clip-path: polygon(0 0, 100% 0, 93% 50%, 100% 100%, 0 100%, 7% 50%);
+}
+
+.ribbon--terracotta { --ribbon-bg: var(--c-terracotta); --ribbon-fg: #fdebd9; }
+.ribbon--slate { --ribbon-bg: var(--c-slate-blue); --ribbon-fg: #eef4f6; }
+.ribbon--moss { --ribbon-bg: #3f5a2e; --ribbon-fg: #f1ead6; }
+.ribbon--gold { --ribbon-bg: var(--c-gold); --ribbon-fg: #1a1206; }
+
+/* =========================
+   FORGED BUTTONS
+   Scratched black iron inside a chipped outline. The ::before layer is the edge,
+   ::after the iron, both clipped to --forged-shape.
+========================= */
+
+.forged {
+  --forged-h: clamp(36px, 8vh, 52px);
+  --forged-edge: linear-gradient(90deg, #4a3c2c, #8a7458 50%, #4a3c2c);
+  --forged-shape: polygon(0% 18%, 6% 0%, 30% 4%, 55% 0%, 78% 5%, 95% 0%, 100% 30%, 97% 55%, 100% 82%, 92% 100%, 66% 96%, 40% 100%, 18% 95%, 4% 100%, 0% 70%, 2% 45%);
+  --forged-iron:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, #403a34 0%, #221d19 55%, #2e2823 100%);
+
+  position: relative;
+  isolation: isolate;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+
+  height: var(--forged-h);
+  padding: 0 1.6em;
+
+  border: none;
+  background: none;
+  color: #e6d6b6;
+  font: 700 clamp(12px, 2.4vh, 16px) var(--font-display);
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-shadow: 0 2px 0 #000;
+  white-space: nowrap;
+
+  cursor: pointer;
+  filter: drop-shadow(0 4px 0 #0a0604);
+  transition: transform 0.08s;
+}
+
+.forged::before,
+.forged::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  clip-path: var(--forged-shape);
+}
+
+.forged::before {
+  inset: 0;
+  background: var(--forged-edge);
+}
+
+.forged::after {
+  inset: 3px;
+  background: var(--forged-iron);
+}
+
+.forged:hover:not(:disabled) { transform: translateY(-1px); }
+.forged:active:not(:disabled) { transform: translateY(2px); }
+
+.forged:focus-visible {
+  outline: 2px solid #ffd9a0;
+  outline-offset: 4px;
+}
+
+.forged:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: grayscale(0.6) drop-shadow(0 4px 0 #0a0604);
+}
+
+/* Main action: a chipped sword blade with a glowing edge */
+.forged--blade {
+  --forged-h: clamp(40px, 9vh, 58px);
+  --forged-edge: linear-gradient(90deg, #8f240f, #e2561f 35%, #ffb35c 55%, #c13a16 80%, #7a1c0b);
+  --forged-shape: polygon(0% 22%, 4% 6%, 18% 0%, 30% 5%, 44% 1%, 63% 4%, 80% 0%, 92% 22%, 100% 50%, 92% 78%, 80% 100%, 62% 95%, 46% 99%, 31% 94%, 17% 100%, 5% 92%, 0% 76%, 3% 50%);
+  padding: 0 2.6em 0 2em;
+  color: #ffd9a0;
+  font-size: clamp(13px, 2.7vh, 18px);
+  letter-spacing: 0.18em;
+  text-shadow: 0 0 8px rgba(255, 120, 40, 0.75), 0 2px 0 #000;
+  filter: drop-shadow(0 4px 0 #0a0604) drop-shadow(0 0 10px rgba(230, 90, 30, 0.35));
+}
+
+.forged--blade::after { inset: 3px 4px; }
+
+/* Selling: rough iron with a rusty edge */
+.forged--rust {
+  --forged-edge: linear-gradient(90deg, #5c2112, #b5532c 50%, #6e2a18);
+  color: #f6c9b0;
+}
+
+/* Small square controls (reroll, +/-, speed) */
+.forged--chip {
+  --forged-h: clamp(32px, 7vh, 46px);
+  --forged-edge: linear-gradient(135deg, #8a7458, #4a3c2c);
+  --forged-shape: polygon(10% 0%, 90% 5%, 100% 18%, 95% 86%, 84% 100%, 14% 95%, 0% 84%, 5% 12%);
+  width: var(--forged-h);
+  padding: 0;
+  letter-spacing: 0;
+}
+
+.forged--chip.is-active {
+  --forged-edge: linear-gradient(135deg, #ffb35c, #e2561f 50%, #8f240f);
+  color: #ffd9a0;
+  filter: drop-shadow(0 4px 0 #0a0604) drop-shadow(0 0 8px rgba(230, 90, 30, 0.5));
+}
+
+/* =========================
+   GOLD COIN (wallet, prices, rewards)
+========================= */
+
+.coin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+
+  background: var(--c-gold-coin);
+  color: #1a1206;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: inherit;
+  text-shadow: none;
 }

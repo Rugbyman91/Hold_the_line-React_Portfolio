@@ -1,17 +1,22 @@
+import StatBadge from './StatBadge'
 import './CharacterSlot.css'
 
 // One slot on a board, the bench or the shop.
 // With onTap it is interactive (organiser): tappable/clickable, draggable and a drop target.
 // Every slot carries data-index/data-source, used by the battle animations.
+// A filled slot is a foil card: navy frame for normal units, gold for evolved ones;
+// enemy cards get a terracotta name band.
 export default function CharacterSlot({
-    unit, index, source, showPrice = false, isSelected = false, onTap, onDragStart, onDrop,
+    unit, index, source, showPrice = false, isSelected = false, socketIcon = false, onTap, onDragStart, onDrop,
 }) {
     const interactive = Boolean(onTap)
     const className = [
         "character-slot",
-        unit && (unit.evolved ? "evolved" : "normal"),
-        interactive && "interactive",
-        isSelected && "selected",
+        unit ? "is-filled" : "is-empty",
+        unit && (unit.evolved ? "is-evolved" : "is-normal"),
+        source === "enemy" && "is-enemy",
+        interactive && "is-interactive",
+        isSelected && "is-selected",
     ].filter(Boolean).join(" ")
 
     const interactiveProps = interactive && {
@@ -36,25 +41,26 @@ export default function CharacterSlot({
 
     return (
         <div className={className} data-index={index} data-source={source} {...interactiveProps}>
-            {unit && (
-                <>
-                    <h4>{unit.name}</h4>
-
-                    <div
-                        className="card"
-                        draggable={interactive}
-                        onDragStart={interactive ? () => onDragStart(index, source) : undefined}
-                    >
+            {unit ? (
+                <div
+                    className="card"
+                    draggable={interactive}
+                    onDragStart={interactive ? () => onDragStart(index, source) : undefined}
+                >
+                    <div className="card-face">
+                        <div className="card-name">{unit.name}</div>
                         <img src={unit.image} alt={unit.name} draggable={false} />
-
-                        {/* Stats sit on top of the picture: hp bottom-left, strength bottom-right */}
-                        <div className="card-details">
-                            <span className="hp" title="Health">{unit.hp}</span>
-                            {showPrice && <span className="gold" title="Price">{unit.price}</span>}
-                            <span className="strength" title="Strength">{unit.strength}</span>
-                        </div>
+                        <div className="card-sheen" aria-hidden="true" />
                     </div>
-                </>
+
+                    <StatBadge kind="hp" value={unit.hp} />
+                    {showPrice && <span className="card-price coin" title="Price">{unit.price}</span>}
+                    <StatBadge kind="strength" value={unit.strength} />
+                </div>
+            ) : socketIcon && (
+                <svg className="socket-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />
+                </svg>
             )}
         </div>
     )

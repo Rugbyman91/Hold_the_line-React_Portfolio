@@ -3,37 +3,66 @@
 ========================= */
 
 .battle-container {
-  --layout-spaces: 11; /* two boards, no shop or bench row */
+  --layout-spaces: 10; /* two boards on one table, no market or reserves row */
+  --layout-extra: 38px; /* the line between the armies + borders */
 }
 
-/* Wave label and speed buttons float beside the centred boards */
-.battle-container .wave-label {
-  position: absolute;
-  top: calc(var(--space) * 2.5);
-  left: calc(var(--space) * 3);
-  z-index: 1;
-}
+.battle-field {
+  --socket-edge: var(--c-moss-edge);
 
-.battle-speed {
-  position: absolute;
-  top: 50%;
-  right: calc(var(--space) * 3);
-  transform: translateY(-50%);
-  z-index: 1;
+  position: relative;
+  width: 100%;
+  padding: var(--space) clamp(12px, 3vw, 32px);
 
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space);
 }
 
-.battle-speed button {
-  min-width: 40px;
-  padding: 4px 10px;
+/* Army names in the corners of the table */
+.battle-ribbon {
+  position: absolute;
+  left: clamp(14px, 3vw, 34px);
+  text-transform: uppercase;
+}
 
-  background-color: rgb(148, 114, 3);
-  color: black;
-  font-size: clamp(11px, 2.4vh, 14px);
+.battle-ribbon--enemy { top: calc(var(--space) * 2 + 4px); }
+.battle-ribbon--team { bottom: calc(var(--space) * 2 + 4px); }
 
-  border-radius: 6px;
-  cursor: pointer;
+.battle-speed {
+  position: absolute;
+  top: calc(var(--space) * 2);
+  right: clamp(14px, 3vw, 34px);
+  z-index: 1;
+
+  display: flex;
+  gap: 6px;
+}
+
+.battle-speed .forged--chip {
+  --forged-h: clamp(30px, 6.5vh, 42px);
+  font-family: var(--font-body); /* in Cinzel "1x" reads like the roman numeral IX */
+  font-size: clamp(11px, 2.2vh, 14px);
+}
+
+/* "The line": a parchment ribbon on a solid line between the two armies */
+.the-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(560px, 60%);
+}
+
+.the-line::before,
+.the-line::after {
+  content: "";
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: #8a6a46;
+}
+
+.the-line .ribbon {
+  font-size: clamp(10px, 2vh, 13px);
 }

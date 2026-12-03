@@ -4,68 +4,155 @@
 
 .character-detail {
   display: flex;
-  flex-direction: column;
   align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 5vw, 48px);
 
-  width: min(500px, 90%);
-  /* 40px margin top + bottom must fit in the viewport too */
-  max-height: calc(100vh - 80px);
-  max-height: calc(100dvh - 80px);
-  padding: clamp(15px, 4vw, 25px);
-
-  box-sizing: border-box;
-
-  background-color: white;
-  border-radius: 15px;
-  margin: 40px 0;
+  min-height: 100%;
+  padding: clamp(12px, 4vh, 40px) 16px;
 }
 
-.character-detail h2 {
-  margin-top: 0;
-  font-size: clamp(18px, 3vw, 24px);
+/* Big foil card, same frame as the small cards */
+.detail-card {
+  --frame: linear-gradient(160deg, #b9cbe0 0%, #5c7ea6 40%, #2b4669 75%, #7d9cc0 100%);
+  --band: linear-gradient(90deg, #1c3250, #2a4a70, #1c3250);
+  --band-text: #e6eef8;
+  --sheen: rgba(140, 175, 220, 0.34);
+
   flex-shrink: 0;
+  height: min(580px, calc(100vh - 80px));
+  height: min(580px, calc(100dvh - 80px));
+  aspect-ratio: 400 / 580;
+  padding: 6px;
+
+  background: var(--frame);
+  border-radius: 24px 16px 26px 14px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
 }
 
-/* The image is the only part allowed to shrink, so the text always stays inside the box */
-.character-detail img {
-  max-width: 100%;
-  max-height: 500px;
+.detail-card.is-evolved {
+  --frame: linear-gradient(160deg, #fff4c4 0%, #e8b84e 40%, #9a6b1c 75%, #f6d98a 100%);
+  --band: linear-gradient(90deg, #7a5214, #b8862e, #7a5214);
+  --band-text: #fff6dc;
+  --sheen: rgba(255, 220, 130, 0.42);
+}
+
+.detail-card-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 19px 12px 21px 10px;
+  background: #0f0a06;
+}
+
+.detail-card-name {
+  padding: 0.5em 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(16px, 3.6vh, 26px);
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: var(--band-text);
+  background: var(--band);
+}
+
+.detail-card-face img {
+  flex: 1;
   min-height: 0;
-  flex: 0 1 auto;
-
-  object-fit: contain;
+  width: 100%;
+  object-fit: cover;
 }
 
-.character-detail p{
-  margin-top: 10px;
-  margin-bottom: 0;
-  font-size: clamp(18px, 3vw, 30px);
-  flex-shrink: 0;
+.detail-card-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    125deg,
+    var(--sheen) 0%, transparent 26%,
+    transparent 52%, color-mix(in srgb, var(--sheen) 55%, transparent) 62%, transparent 74%
+  );
 }
 
-.character-detail.evolved {
-    background: linear-gradient(135deg, #fff4a3, #ffd700, #b8860b);
-    border: 2px solid #fff1a8;
-    box-shadow:
-        0 0 6px rgba(255, 215, 0, 0.8),
-        inset 0 0 8px rgba(255, 255, 255, 0.5);
+/* Info column */
+.detail-info {
+  width: min(340px, 40vw);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(10px, 2.4vh, 18px);
 }
 
-.character-detail.normal{
-  background: linear-gradient(135deg, #f5faff, #dceeff, #c5ddf5);
-    border: 2px solid #8eb8dc;
-    border-radius: 8px;
-
-    box-shadow:
-        0 1px 4px rgba(40, 90, 130, 0.25),
-        inset 0 0 5px rgba(255, 255, 255, 0.7);
+.detail-stats {
+  width: 100%;
+  margin: 0;
+  padding: clamp(10px, 2.4vh, 18px) 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-/* Low screens (phone in landscape) */
+.detail-stats div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.detail-stats dt {
+  color: var(--c-text-dim);
+  font-size: clamp(13px, 2.4vh, 15px);
+}
+
+.detail-stats dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(16px, 3.2vh, 22px);
+}
+
+.detail-hp { color: #ef5a4a; }
+.detail-strength { color: #6fa8e0; }
+.detail-gold { color: var(--c-gold); font-size: clamp(14px, 2.6vh, 16px) !important; }
+
+.detail-evolution {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+}
+
+.detail-evolution img {
+  width: clamp(40px, 8vh, 56px);
+  height: clamp(40px, 8vh, 56px);
+  object-fit: cover;
+  border: 2px solid #e8b84e;
+  border-radius: 10px 7px 11px 6px;
+}
+
+.detail-evolution p {
+  margin: 0;
+  font-size: clamp(12px, 2.2vh, 14px);
+  line-height: 1.4;
+  color: #c9d1d8;
+}
+
+.detail-evolution strong {
+  font-family: var(--font-display);
+  font-size: 1.15em;
+  color: #f6d98a;
+}
+
+.detail-hint {
+  margin: 0;
+  font-size: 13px;
+  color: #8f7a5a;
+}
+
+/* Low screens: the hint goes, the card shrinks with the height */
 @media (max-height: 500px) {
-  .character-detail {
-    margin: 12px 0;
-    max-height: calc(100vh - 24px);
-    max-height: calc(100dvh - 24px);
-  }
+  .detail-hint { display: none; }
 }

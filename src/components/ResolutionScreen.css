@@ -1,86 +1,111 @@
 /* =========================
-   Battle resolution screen
+   BATTLE RESULT (parchment sheet)
 ========================= */
 
-.resolution-screen{  
-  background-color: wheat;
-  width: 75vw;
+.resolution-screen {
+  position: relative;
+
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px;
-  border-radius: 15px;
-  margin-top: 40px;
-  margin-bottom:40px;
-  min-height: 70vh;
+
+  width: min(500px, 90vw);
+  margin: clamp(30px, 10vh, 90px) 0 30px;
+  padding: clamp(40px, 8vh, 58px) clamp(20px, 4vw, 32px) clamp(20px, 4vh, 30px);
+
+  color: var(--c-ink);
+  background: linear-gradient(180deg, #ecdfc2, #dcc79c);
+  border: 2px solid #8a6a46;
+  border-radius: 30px 18px 34px 20px / 20px 32px 18px 28px;
+  box-shadow: 0 10px 0 #0f0a06, 0 20px 40px rgba(0, 0, 0, 0.6);
 }
 
-.resolution-screen a{
-  margin-top: auto;
-  margin-bottom: 20px;
+.resolution-screen--lost {
+  background: linear-gradient(180deg, #e6d6b6, #cfb98e);
 }
 
-.center{
-  flex: 1;
+.resolution-screen--victory {
+  background: linear-gradient(180deg, #f2e6c8, #e0c98f);
+  border-color: #b8862e;
+  box-shadow: 0 10px 0 #0f0a06, 0 0 0 6px rgba(217, 164, 65, 0.25), 0 20px 40px rgba(0, 0, 0, 0.6);
+}
+
+.resolution-ribbon {
+  position: absolute;
+  top: -18px;
+  padding: 0.55em 2.6em;
+  font-size: clamp(14px, 3vh, 20px);
+}
+
+.resolution-screen--won .resolution-ribbon { --ribbon-bg: #3f5a2e; --ribbon-fg: #f1ead6; }
+.resolution-screen--lost .resolution-ribbon { --ribbon-bg: #8e3b22; --ribbon-fg: #fdebd9; }
+.resolution-screen--victory .resolution-ribbon { --ribbon-bg: var(--c-gold); --ribbon-fg: #1a1206; }
+
+.resolution-emblem svg {
+  width: clamp(44px, 10vh, 68px);
+  height: clamp(44px, 10vh, 68px);
+}
+
+.resolution-title {
+  margin: clamp(8px, 2vh, 16px) 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 3.6vh, 24px);
+  text-align: center;
+}
+
+.resolution-text {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(13px, 2.4vh, 15px);
+  line-height: 1.5;
+  color: #5a4430;
+}
+
+.resolution-reward {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: clamp(10px, 2.4vh, 18px);
+  padding: 8px 18px;
+
+  font-weight: 700;
+  font-size: clamp(14px, 2.6vh, 17px);
+  background: rgba(58, 42, 29, 0.12);
+  border-radius: 14px 9px 15px 8px;
+}
+
+.resolution-help {
+  width: 100%;
+  margin: clamp(8px, 2vh, 16px) 0 0;
+  padding: 0;
+  list-style: none;
+
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 20px;
+  gap: 6px;
+  font-size: clamp(12px, 2.2vh, 13px);
+  color: #5a4430;
 }
 
-.resolution-actions{
+.resolution-help strong {
+  color: var(--c-ink);
+}
+
+.resolution-actions {
   display: flex;
-  gap: 40px;
+  flex-wrap: wrap;
   justify-content: center;
-  margin-top: auto;
-}
-
-.olive{  
-  background-color: olivedrab;
-  padding: 14px;
-  border-radius: 8px;
-}
-
-.scarlet{
-  background-color: red;
-  padding: 14px;
-  border-radius: 8px;
-}
-
-.goldenrod{
-  background-color: gold;
-  padding: 14px;
-  border-radius: 8px;
+  gap: 14px;
+  margin-top: clamp(16px, 4vh, 30px);
 }
 
 /* Low screens (phone in landscape) */
 @media (max-height: 500px) {
   .resolution-screen {
-    margin: 10px 0;
-    padding: 12px;
-    min-height: 0;
+    margin: 26px 0 12px;
   }
 
-  .resolution-screen h1 {
-    margin: 0 0 8px;
-    padding: 8px 14px;
-  }
-
-  .resolution-screen h2 {
-    margin: 4px 0;
-    font-size: 18px;
-  }
-
-  .resolution-screen p {
-    margin: 4px 0;
-  }
-
-  .resolution-actions {
-    margin-top: 12px;
-  }
-
-  .resolution-screen a {
-    margin-bottom: 0;
+  .resolution-help {
+    display: none;
   }
 }

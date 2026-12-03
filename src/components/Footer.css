@@ -10,9 +10,11 @@ footer {
   justify-content: center;
   align-items: center;
 
-  background-color: black;
-  color: bisque;
-  font-size: 13px;
+  background-color: var(--c-bg-deep);
+  border-top: 1px solid var(--c-line);
+  color: var(--c-text-muted);
+  font-size: 12px;
+  letter-spacing: 0.05em;
 }
 
 footer p {

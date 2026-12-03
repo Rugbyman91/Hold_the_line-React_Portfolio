@@ -47,9 +47,9 @@ export function useBattle(boardRef) {
 
             const outcome = await runBattle({
                 teams: setup.teams,
-                animate: async ({ side, attacker, defender }) => {
+                animate: async ({ side, attacker, defender, damage }) => {
                     await animateAttack(attacker, defender, side, boardRef, speed)
-                    await animateHit(defender, side, boardRef, speed)
+                    await animateHit(defender, side, damage, boardRef, speed)
                 },
                 onUpdate: setTeams,
                 pause: () => sleep(PAUSE_BETWEEN_TURNS * speed.current),
@@ -65,9 +65,20 @@ export function useBattle(boardRef) {
         }
     }, [setup, boardRef])
 
+    const [speedMultiplier, setSpeedMultiplier] = useState(1) // only for showing the active button
+
     function setSpeed(multiplier) {
         speed.current = multiplier
+        setSpeedMultiplier(multiplier)
     }
 
-    return { teams, result, wave: setup.wave, setSpeed }
+    return {
+        teams,
+        result,
+        wave: setup.wave,
+        reward: setup.reward,
+        enemyFaction,
+        speed: speedMultiplier,
+        setSpeed,
+    }
 }

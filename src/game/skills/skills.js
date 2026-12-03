@@ -3,6 +3,7 @@
 // evo = fields that override every action for an evolved character.
 //
 // Triggers: battleStart, onTurn, onAttack, onHit, onKill, allyDeath, enemyDeath, anyDeath
+// Statuses: shield, poison, stun, taunt, flying, revive, berserk (each stack = 1 extra attack per turn)
 // onTurn = at the start of each of the unit's own turns (also when it is stunned).
 // "every: n" = only fires every n-th time the trigger goes off.
 // Battles are short, so skills that should work regularly use onTurn.
@@ -157,6 +158,15 @@ export const SKILLS = {
         trigger: "onAttack",
         every: 2,
         actions: [{ effect: "status", status: "stun", target: "target", value: 1 }],
+    },
+    berserk: {
+        name: "Berserk",
+        description: "Attacks twice every turn.",
+        evoDescription: "Attacks three times every turn.",
+        trigger: "battleStart",
+        // Every stack of the berserk status = 1 extra attack per turn (see takeTurn)
+        actions: [{ effect: "status", status: "berserk", target: "self", value: 1 }],
+        evo: { value: 2 },
     },
     push: {
         name: "Push",

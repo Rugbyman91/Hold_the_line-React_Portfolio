@@ -293,6 +293,7 @@
 .status-chip--stun { background: #d9a441; color: #1a1206; }
 .status-chip--taunt { background: #9c4a2a; color: #fdebd9; }
 .status-chip--flying { background: #e6eef8; color: #2b4669; }
+.status-chip--berserk { background: #c8381e; color: #ffe2c4; }
 
 .status-chip-count {
   position: absolute;

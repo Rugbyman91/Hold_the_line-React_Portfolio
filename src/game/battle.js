@@ -93,7 +93,9 @@ export function startBattle(battle) {
     return collectEvents(battle, () => fireAll(battle, "battleStart"))
 }
 
-// One turn of one side: poison, onTurn skills, then (unless stunned) an attack
+// One turn of one side: poison, onTurn skills, then (unless stunned) an attack.
+// Every stack of berserk gives one extra attack in the same turn (berserk 2 = 3 attacks);
+// each attack picks a new target and fires the attacker's onAttack skills again.
 export function takeTurn(battle, teamIndex) {
     return collectEvents(battle, () => {
         const attacker = nextAttacker(battle, teamIndex)
@@ -103,12 +105,16 @@ export function takeTurn(battle, teamIndex) {
         if (attacker.hp <= 0 || !canAttack(battle, attacker)) return
 
         const enemies = battle.teams[1 - teamIndex]
-        if (!alive(enemies).length) return
+        const attacks = 1 + (attacker.status.berserk ?? 0)
 
-        const target = chooseTarget(attacker, enemies)
-        battle.events.push({ type: "attack", unit: positionOf(attacker), target: positionOf(target) })
-        const damage = dealDamage(battle, target, attacker.strength, attacker)
-        fireSkills(battle, "onAttack", attacker, { target, damage })
+        for (let i = 0; i < attacks; i++) {
+            if (attacker.hp <= 0 || !alive(enemies).length) return
+
+            const target = chooseTarget(attacker, enemies)
+            battle.events.push({ type: "attack", unit: positionOf(attacker), target: positionOf(target) })
+            const damage = dealDamage(battle, target, attacker.strength, attacker)
+            fireSkills(battle, "onAttack", attacker, { target, damage })
+        }
     })
 }
 

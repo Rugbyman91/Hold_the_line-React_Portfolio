@@ -175,6 +175,32 @@ describe("effects", () => {
         expect(battle.teams[0]).toHaveLength(8)
     })
 
+    it("berserk gives one extra attack per stack in the same turn", () => {
+        const battle = battleWith({ 0: unit(100, 5) }, { 0: unit(100, 1) })
+        unitAt(battle, "team", 0).status.berserk = 2
+
+        const events = takeTurn(battle, 0)
+        expect(events.filter(e => e.type === "attack")).toHaveLength(3)
+        expect(unitAt(battle, "enemy", 0).hp).toBe(85)
+    })
+
+    it("berserk stops attacking once the enemy is wiped out", () => {
+        const battle = battleWith({ 0: unit(100, 50) }, { 0: unit(40, 1) })
+        unitAt(battle, "team", 0).status.berserk = 2
+
+        expect(takeTurn(battle, 0).filter(e => e.type === "attack")).toHaveLength(1)
+    })
+
+    it("the Berserk skill gives 1 stack, 2 when evolved", () => {
+        const normal = battleWith({ 0: unit(100, 5) }, { 0: unit(100, 1) }, { "team:0": ["berserk"] })
+        startBattle(normal)
+        expect(unitAt(normal, "team", 0).status.berserk).toBe(1)
+
+        const evolved = battleWith({ 0: unit(100, 5, { evolved: true }) }, { 0: unit(100, 1) }, { "team:0": ["berserk"] })
+        startBattle(evolved)
+        expect(unitAt(evolved, "team", 0).status.berserk).toBe(2)
+    })
+
     it("'every' skills only fire every n-th time", () => {
         const battle = battleWith({ 0: unit(10, 1), 1: unit(10, 1) }, { 0: unit(10, 1) }, { "team:0": ["crystalWard"] })
         const warden = unitAt(battle, "team", 0)

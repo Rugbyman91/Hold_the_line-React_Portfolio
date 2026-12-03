@@ -63,6 +63,7 @@ const STATUS_TEXT = {
     taunt: () => "Taunt",
     flying: () => "Flying",
     revive: () => "Undying",
+    berserk: value => (value > 1 ? `Berserk ×${value}` : "Berserk"),
 }
 
 // Plays back one event of the battle engine (see src/game/skills/skillEngine.js)

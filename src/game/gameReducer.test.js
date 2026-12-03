@@ -1,0 +1,241 @@
+import { describe, it, expect } from "vitest"
+import { gameReducer, createInitialState } from "./gameReducer"
+import { getCharacterById, baseCharacters } from "../Data/Characters/characterManager"
+import {
+    STARTING_GOLD,
+    STARTING_WAVE,
+    REROLL_COST,
+    MIN_FACTION_AMOUNT,
+    MAX_FACTION_AMOUNT,
+    DEFAULT_FACTION_AMOUNT,
+} from "./constants"
+
+// Freezing the input proves the reducer never mutates the previous state
+// (writing to a frozen object throws in strict mode, which ES modules are).
+function deepFreeze(value) {
+    if (value && typeof value === "object" && !Object.isFrozen(value)) {
+        Object.freeze(value)
+        Object.values(value).forEach(deepFreeze)
+    }
+    return value
+}
+
+const reduce = (state, action) => gameReducer(deepFreeze(state), action)
+
+const knight = baseCharacters.find(c => c.id === 1)   // price 2
+const archer = baseCharacters.find(c => c.id === 2)
+
+function stateWith(overrides = {}) {
+    return { ...createInitialState(), selectedFactions: ["human", "elf"], enemyFaction: "orc", ...overrides }
+}
+
+function withShop(offers, overrides = {}) {
+    return stateWith({ shop: { offers, freeRerollUsed: false }, ...overrides })
+}
+
+describe("faction selection", () => {
+    it("toggles a faction on and off", () => {
+        let state = createInitialState()
+        state = reduce(state, { type: "TOGGLE_FACTION", faction: "human" })
+        expect(state.selectedFactions).toEqual(["human"])
+
+        state = reduce(state, { type: "TOGGLE_FACTION", faction: "human" })
+        expect(state.selectedFactions).toEqual([])
+    })
+
+    it("does not select more factions than the chosen amount", () => {
+        let state = { ...createInitialState(), factionAmount: 1 }
+        state = reduce(state, { type: "TOGGLE_FACTION", faction: "human" })
+        state = reduce(state, { type: "TOGGLE_FACTION", faction: "elf" })
+
+        expect(state.selectedFactions).toEqual(["human"])
+    })
+
+    it("keeps the faction amount between min and max", () => {
+        const min = { ...createInitialState(), factionAmount: MIN_FACTION_AMOUNT }
+        const max = { ...createInitialState(), factionAmount: MAX_FACTION_AMOUNT }
+
+        expect(reduce(min, { type: "CHANGE_FACTION_AMOUNT", delta: -1 }).factionAmount).toBe(MIN_FACTION_AMOUNT)
+        expect(reduce(max, { type: "CHANGE_FACTION_AMOUNT", delta: +1 }).factionAmount).toBe(MAX_FACTION_AMOUNT)
+    })
+
+    it("drops the last selected faction when lowering the amount below the selection", () => {
+        const state = { ...createInitialState(), factionAmount: 2, selectedFactions: ["human", "elf"] }
+        const next = reduce(state, { type: "CHANGE_FACTION_AMOUNT", delta: -1 })
+
+        expect(next.factionAmount).toBe(1)
+        expect(next.selectedFactions).toEqual(["human"])
+    })
+})
+
+describe("run lifecycle", () => {
+    it("starts a fresh run with the given enemy and shop", () => {
+        const state = stateWith({ enemyFaction: null, wallet: 99, wave: 7, team: Array(8).fill(knight) })
+        const next = reduce(state, { type: "START_RUN", enemyFaction: "dragon", shopOffers: [knight] })
+
+        expect(next.enemyFaction).toBe("dragon")
+        expect(next.wallet).toBe(STARTING_GOLD)
+        expect(next.wave).toBe(STARTING_WAVE)
+        expect(next.team.every(unit => unit === null)).toBe(true)
+        expect(next.shop).toEqual({ offers: [knight], freeRerollUsed: false })
+    })
+
+    it("only starts when exactly the chosen amount of factions is selected", () => {
+        const state = stateWith({ selectedFactions: ["human"], factionAmount: 2, enemyFaction: null })
+        expect(reduce(state, { type: "START_RUN", enemyFaction: "orc", shopOffers: [] })).toBe(state)
+    })
+
+    it("restarts a run but keeps both factions", () => {
+        const state = stateWith({ wallet: 99, wave: 7, factionAmount: 2 })
+        const next = reduce(state, { type: "RESTART_RUN", shopOffers: [] })
+
+        expect(next.selectedFactions).toEqual(["human", "elf"])
+        expect(next.enemyFaction).toBe("orc")
+        expect(next.wallet).toBe(STARTING_GOLD)
+        expect(next.wave).toBe(STARTING_WAVE)
+    })
+
+    it("resets everything", () => {
+        const next = reduce(stateWith({ wallet: 99 }), { type: "RESET_GAME" })
+
+        expect(next).toEqual(createInitialState())
+        expect(next.factionAmount).toBe(DEFAULT_FACTION_AMOUNT)
+    })
+
+    it("pays out, moves to the next wave and refreshes the shop after a won battle", () => {
+        const state = withShop([null, null, null], { wallet: 1, wave: 3 })
+        state.shop.freeRerollUsed = true
+        const next = reduce(state, { type: "BATTLE_WON", reward: 5, shopOffers: [archer] })
+
+        expect(next.wallet).toBe(6)
+        expect(next.wave).toBe(4)
+        expect(next.shop).toEqual({ offers: [archer], freeRerollUsed: false })
+    })
+})
+
+describe("REROLL_SHOP", () => {
+    it("is free the first time", () => {
+        const next = reduce(withShop([knight], { wallet: 3 }), { type: "REROLL_SHOP", offers: [archer] })
+
+        expect(next.wallet).toBe(3)
+        expect(next.shop).toEqual({ offers: [archer], freeRerollUsed: true })
+    })
+
+    it("costs gold after the free reroll", () => {
+        const state = stateWith({ wallet: 3, shop: { offers: [knight], freeRerollUsed: true } })
+        expect(reduce(state, { type: "REROLL_SHOP", offers: [archer] }).wallet).toBe(3 - REROLL_COST)
+    })
+
+    it("allows the free reroll with an empty wallet", () => {
+        const next = reduce(withShop([knight], { wallet: 0 }), { type: "REROLL_SHOP", offers: [archer] })
+        expect(next.shop.offers).toEqual([archer])
+    })
+
+    it("refuses a paid reroll without enough gold", () => {
+        const state = stateWith({ wallet: 0, shop: { offers: [knight], freeRerollUsed: true } })
+        expect(reduce(state, { type: "REROLL_SHOP", offers: [archer] })).toBe(state)
+    })
+})
+
+describe("BUY_UNIT", () => {
+    it("places a copy of the offer, pays for it and empties the shop slot", () => {
+        const next = reduce(withShop([knight, archer], { wallet: 4 }), {
+            type: "BUY_UNIT", shopIndex: 0, to: { source: "team", index: 2 },
+        })
+
+        expect(next.team[2]).toEqual(knight)
+        expect(next.team[2]).not.toBe(knight)
+        expect(next.wallet).toBe(4 - knight.price)
+        expect(next.shop.offers).toEqual([null, archer])
+    })
+
+    it("can buy onto the bench", () => {
+        const next = reduce(withShop([knight], { wallet: 4 }), {
+            type: "BUY_UNIT", shopIndex: 0, to: { source: "bench", index: 4 },
+        })
+        expect(next.bench[4]).toEqual(knight)
+    })
+
+    it("refuses without enough gold", () => {
+        const state = withShop([knight], { wallet: knight.price - 1 })
+        expect(reduce(state, { type: "BUY_UNIT", shopIndex: 0, to: { source: "team", index: 0 } })).toBe(state)
+    })
+
+    it("refuses an occupied slot", () => {
+        const team = Array(8).fill(null)
+        team[0] = getCharacterById(2)
+        const state = withShop([knight], { wallet: 9, team })
+
+        expect(reduce(state, { type: "BUY_UNIT", shopIndex: 0, to: { source: "team", index: 0 } })).toBe(state)
+    })
+
+    it("refuses an empty shop slot", () => {
+        const state = withShop([null], { wallet: 9 })
+        expect(reduce(state, { type: "BUY_UNIT", shopIndex: 0, to: { source: "team", index: 0 } })).toBe(state)
+    })
+
+    // Regression test for the old organiser, which mutated the bench in place here
+    it("upgrades with copies on team and bench without mutating the previous state", () => {
+        const team = Array(8).fill(null)
+        const bench = Array(5).fill(null)
+        bench[0] = getCharacterById(1)
+        bench[1] = getCharacterById(1)
+        const state = withShop([knight], { wallet: 9, team, bench })
+
+        const next = reduce(state, { type: "BUY_UNIT", shopIndex: 0, to: { source: "team", index: 3 } })
+
+        expect(next.team[3]).toMatchObject({ id: 1, evolved: true })
+        expect(next.bench[0]).toBeNull()
+        expect(next.bench[1]).toBeNull()
+        expect(state.bench[0]).toMatchObject({ id: 1, evolved: false })
+    })
+})
+
+describe("SELL_UNIT", () => {
+    it("removes the unit and refunds its sell value", () => {
+        const bench = Array(5).fill(null)
+        bench[2] = getCharacterById(1)
+        const next = reduce(stateWith({ wallet: 0, bench }), { type: "SELL_UNIT", from: { source: "bench", index: 2 } })
+
+        expect(next.bench[2]).toBeNull()
+        expect(next.wallet).toBe(bench[2].sellValue)
+    })
+
+    it("ignores an empty slot (e.g. a drop handled twice)", () => {
+        const state = stateWith()
+        expect(reduce(state, { type: "SELL_UNIT", from: { source: "team", index: 0 } })).toBe(state)
+    })
+})
+
+describe("MOVE_UNIT", () => {
+    const setup = () => {
+        const team = Array(8).fill(null)
+        const bench = Array(5).fill(null)
+        team[0] = getCharacterById(1)
+        bench[0] = getCharacterById(2)
+        return stateWith({ team, bench })
+    }
+
+    it("moves a unit to an empty slot", () => {
+        const next = reduce(setup(), { type: "MOVE_UNIT", from: { source: "team", index: 0 }, to: { source: "team", index: 5 } })
+
+        expect(next.team[0]).toBeNull()
+        expect(next.team[5]).toMatchObject({ id: 1 })
+    })
+
+    it("swaps two units between team and bench", () => {
+        const next = reduce(setup(), { type: "MOVE_UNIT", from: { source: "bench", index: 0 }, to: { source: "team", index: 0 } })
+
+        expect(next.team[0]).toMatchObject({ id: 2 })
+        expect(next.bench[0]).toMatchObject({ id: 1 })
+    })
+
+    it("ignores moving an empty slot", () => {
+        const state = setup()
+        expect(reduce(state, { type: "MOVE_UNIT", from: { source: "team", index: 7 }, to: { source: "team", index: 0 } })).toBe(state)
+    })
+})
+
+it("throws on an unknown action", () => {
+    expect(() => gameReducer(createInitialState(), { type: "NOPE" })).toThrow()
+})

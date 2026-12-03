@@ -1,27 +1,22 @@
-import { Navigate, Outlet, useOutletContext } from "react-router"
+import { Navigate, Outlet } from "react-router"
+import { useGame } from "../game/GameContext"
 
 export function ShopProtection() {
-    const context = useOutletContext()
+    const { selectedFactions } = useGame()
 
-    const { selectedFaction } = context
-
-    if (selectedFaction.length === 0) {
+    if (selectedFactions.length === 0) {
         return <Navigate to="/" replace />
     }
 
-    return <Outlet context={context} />
+    return <Outlet />
 }
 
 export function BattleProtection() {
+    const { enemyFaction, hasTeam } = useGame()
 
-    const context = useOutletContext()
-    const { selectedEnemyFaction, teamPlayer, ignoreBattleProtection } = context
-
-    const hasTeam = teamPlayer.some(character => character !== null)
-
-    if (selectedEnemyFaction === null || (!hasTeam && !ignoreBattleProtection)) {
+    if (enemyFaction === null || !hasTeam) {
         return <Navigate to="/" replace />
     }
 
-    return <Outlet context={context} />
+    return <Outlet />
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { createBattleSlots } from '../components/Functions/Functions'
-import { useOutletContext } from 'react-router'
 import { FINAL_WAVE } from '../game/constants'
+import { useGame } from '../game/GameContext'
 import { getWave } from '../Data/waveManager.js'
 import { battleMechanics, createEnemyTeam, createBattleTeam } from '../components/Functions/BattleFunctions.jsx';
 import { animateAttack, animateHit } from '../components/Functions/BattleAnimations.jsx'
@@ -11,20 +11,10 @@ import Victory from "../components/Victory.jsx"
 
 export default function Battle(){
     
-    const { 
-        teamPlayer,
-        selectedEnemyFaction,
-        wave,
-        setWallet,
-        setWave,
-        setIgnoreBattleProtection
-    } = useOutletContext()
-    const currentWave = getWave(wave, selectedEnemyFaction)
+    const { team, enemyFaction, wave, winBattle } = useGame()
+    const currentWave = getWave(wave, enemyFaction)
     const battleBoardRef = React.useRef(null)
-    const [battleTeam, setBattleTeam] = React.useState(() => {
-        const newTeam = createBattleTeam(teamPlayer)
-        return newTeam
-    })
+    const [battleTeam, setBattleTeam] = React.useState(() => createBattleTeam(team))
     const [enemyTeam, setEnemyTeam] = React.useState(() => {
         return createEnemyTeam(currentWave)
     })
@@ -61,23 +51,17 @@ export default function Battle(){
             if (cancelled) return
 
             if (result === "lose") {
-                setIgnoreBattleProtection(true)
                 setLost(true);
                 return
             }
 
             if (result === "win" && wave < FINAL_WAVE) {
-                const reward = currentWave.gold
-
-                setWallet(prev => prev + reward)
-                setWave(prev => prev + 1)
-
+                winBattle(currentWave.gold)
                 setWon(true)
                 return
             }
 
             if (result === "win" && wave === FINAL_WAVE) {
-                setIgnoreBattleProtection(true)
                 setVictorious(true)
                 return
             }

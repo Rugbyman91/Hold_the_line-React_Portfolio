@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest"
-import { getTier, createEmptyTeam, createEmptyBench } from "./rules"
-import { TEAM_SIZE, BENCH_SIZE } from "./constants"
+import { getTier, getRerollCost, createEmptyTeam, createEmptyBench } from "./rules"
+import { TEAM_SIZE, BENCH_SIZE, REROLL_COST } from "./constants"
+
+describe("getRerollCost", () => {
+    it("is free until the free reroll is used", () => {
+        expect(getRerollCost({ freeRerollUsed: false })).toBe(0)
+        expect(getRerollCost({ freeRerollUsed: true })).toBe(REROLL_COST)
+    })
+})
 
 describe("getTier", () => {
     it.each([

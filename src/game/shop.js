@@ -3,10 +3,10 @@ import { SHOP_SIZE } from "./constants"
 
 // Returns SHOP_SIZE random base characters from the selected factions, limited to the current tier.
 // While tier < 2 a knight is guaranteed, so a new run always has a frontliner available.
-export function rollShopOptions(selectedFaction, tier, pool = baseCharacters) {
+export function rollShopOptions(selectedFactions, tier, pool = baseCharacters) {
     const factionCharacters = pool.filter(
         character =>
-            selectedFaction.includes(character.race) &&
+            selectedFactions.includes(character.race) &&
             character.tier <= tier
     )
 

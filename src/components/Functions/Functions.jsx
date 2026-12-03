@@ -8,7 +8,11 @@ export function createSlots(amount, team, source, handleDragStart, handleDrop, s
                 className={`character-slot ${
                 character? character.evolved ? "evolved" : "normal" : ""}`} 
                 onDragOver={(event) => event.preventDefault()}
-                onDrop={() => handleDrop(index, source)}
+                onDrop={(event) => {
+                    // Don't let the drop bubble up to the shop container (it would be handled twice)
+                    event.stopPropagation()
+                    handleDrop(index, source)
+                }}
             >
                 {character && (
                     <div>

@@ -4,9 +4,11 @@ import {
     createHashRouter,
     createRoutesFromElements,
     Route,
-    RouterProvider
 } from "react-router"
+// The react-router/dom provider wires up ReactDOM.flushSync (used by useRunNavigation)
+import { RouterProvider } from "react-router/dom"
 import './index.css'
+import GameProvider from './game/GameProvider.jsx'
 import Layout from './components/Layout.jsx'
 import Home from './pages/home.jsx'
 import Organiser from './pages/organiser.jsx'
@@ -29,6 +31,8 @@ const router = createHashRouter(
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <GameProvider>
+      <RouterProvider router={router} />
+    </GameProvider>
   </StrictMode>
 )

@@ -1,4 +1,9 @@
-import { TEAM_SIZE, BENCH_SIZE } from "./constants"
+import { TEAM_SIZE, BENCH_SIZE, REROLL_COST } from "./constants"
+
+// The first reroll of every round is free
+export function getRerollCost(shop) {
+    return shop.freeRerollUsed ? REROLL_COST : 0
+}
 
 export function getTier(wave) {
     if (wave <= 2) return 1

@@ -195,10 +195,10 @@ export function createEnemyTeam(wave) {
     return enemyTeam;
 }
 
-export function getEnemyFaction(selectedFaction) {
+export function getEnemyFaction(selectedFactions) {
 
     const availableFactions = factions.filter(
-        faction => !selectedFaction.includes(faction)
+        faction => !selectedFactions.includes(faction)
     );
 
     const randomIndex = Math.floor(

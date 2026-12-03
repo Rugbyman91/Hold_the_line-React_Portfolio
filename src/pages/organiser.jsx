@@ -1,146 +1,38 @@
 import React from 'react';
-import { useOutletContext, Link } from 'react-router'
+import { Link } from 'react-router'
 import { createSlots } from '../components/Functions/Functions'
-import { getCharacterById } from '../Data/Characters/characterManager'
-import { rollShopOptions, checkUpgrade } from '../game/shop'
+import { useGame } from '../game/GameContext'
+import { SHOP_SIZE, TEAM_SIZE, BENCH_SIZE } from '../game/constants'
 
 export default function Organiser(){
 
-    const { teamPlayer, benchPlayer, setTeamPlayer, setBenchPlayer, selectedFaction, wallet, setWallet, tier, wave } = useOutletContext();
+    const { team, bench, wallet, wave, shop, hasTeam, rerollCost, rerollShop, buyUnit, sellUnit, moveUnit } = useGame()
     const [selectedCharacter, setSelectedCharacter] = React.useState(null)
-    const [ draggedId, setDraggedId ] = React.useState(null);
-    const [ shopCharacters, setShopCharacters] = React.useState(() => rollShopOptions(selectedFaction, tier))
-    const [paidReroll, setPaidReroll] = React.useState(false);
+    const [dragged, setDragged] = React.useState(null)
 
-    function rerollShop() {
-        setShopCharacters(rollShopOptions(selectedFaction, tier))
+    function handleDragStart(index, source) {
+        setDragged({ index, source })
     }
-    function rerollTheShop(){
-        if(wallet > 0){    
-            if(paidReroll){ setWallet(wallet -1); }
-            else{ setPaidReroll(true); }
-            rerollShop();
-        }
-        
-    }
-    function handleDragStart(index, source) {setDraggedId({index: index, source: source})}
+
+    // Translates a drag & drop into a game action; the reducer decides whether it's allowed.
     function handleDrop(targetIndex, targetSource) {
+        const from = dragged
+        setDragged(null)
+        if (!from) return // e.g. a file or image dragged in from outside the game
 
-        const sourceIndex = draggedId.index
-        const source = draggedId.source
+        const to = { index: targetIndex, source: targetSource }
 
-        // SHOP -> TEAM / BENCH
-        if ( source === "shop" &&
-            (targetSource === "team" || targetSource === "bench") &&
-            wallet >= shopCharacters[sourceIndex].price) {
-            const character = getCharacterById(shopCharacters[sourceIndex].id)
-            const targetArray = getArray(targetSource)
-
-            if (targetArray[targetIndex] != null) {
-                return
-            }
-
-            targetArray[targetIndex] = character
-
-            const newShop = [...shopCharacters]
-            newShop[sourceIndex] = null
-
-            setShopCharacters(newShop)
-
-            if (targetSource === "team") {
-                checkUpgrade(character.id, targetArray, benchPlayer)
-                setTeamPlayer(targetArray)
-            } else {
-                checkUpgrade(character.id, teamPlayer, targetArray)
-                setBenchPlayer(targetArray)
-            }
-
-            setDraggedId(null)
-            setWallet(wallet - character.price)
-
-            return
-        }
-
-
-        // TEAM / BENCH -> SHOP = DELETE
-        if (
-            targetSource === "shop" &&
-            (source === "team" || source === "bench")
-        ) {
-            const sourceArray = getArray(source)
-            setWallet(wallet + sourceArray[sourceIndex].sellValue)
-            sourceArray[sourceIndex] = null
-
-            if (source === "team") {
-                setTeamPlayer(sourceArray)
-            } else {
-                setBenchPlayer(sourceArray)
-            }
-
-            setDraggedId(null)
-            return
-        }
-
-
-        // TEAM / BENCH -> TEAM / BENCH
-        if (
-            (source === "team" || source === "bench") &&
-            (targetSource === "team" || targetSource === "bench")
-        ) {
-            const sourceArray = getArray(source)
-            const targetArray = source === targetSource
-                ? sourceArray
-                : getArray(targetSource)
-
-            const draggedCharacter = sourceArray[sourceIndex]
-            const targetCharacter = targetArray[targetIndex]
-
-            // Verplaatsen naar lege slot
-            if (targetCharacter == null) {
-                sourceArray[sourceIndex] = null
-                targetArray[targetIndex] = draggedCharacter
-            }
-
-            // Swappen
-            else {
-                sourceArray[sourceIndex] = targetCharacter
-                targetArray[targetIndex] = draggedCharacter
-            }
-
-            if (source === targetSource) {
-                if (source === "team") {
-                    setTeamPlayer(sourceArray)
-                } else {
-                    setBenchPlayer(sourceArray)
-                }
-            } else {
-                if (source === "team") {
-                    setTeamPlayer(sourceArray)
-                    setBenchPlayer(targetArray)
-                } else {
-                    setBenchPlayer(sourceArray)
-                    setTeamPlayer(targetArray)
-                }
-            }
-
-            setDraggedId(null)
-            return
-        }
-
-        setDraggedId(null)
-    } 
-    function getArray(source) {
-        if (source === "team") return [...teamPlayer]
-        if (source === "bench") return [...benchPlayer]
-        if (source === "shop") return [...shopCharacters]
-    } 
+        if (from.source === "shop" && to.source !== "shop") buyUnit(from.index, to)
+        else if (from.source !== "shop" && to.source === "shop") sellUnit(from)
+        else if (from.source !== "shop" && to.source !== "shop") moveUnit(from, to)
+    }
 
     return(
         <>
             <h1 className="indent">Shop Page</h1>
             {selectedCharacter && (
                 <div
-                    className="overlay" 
+                    className="overlay"
                     onClick={() => setSelectedCharacter(null)}
                 >
                     <div
@@ -164,25 +56,25 @@ export default function Organiser(){
                     onDrop={() => handleDrop(null, "shop")}
                 >
                     <div className='placeholder' />
-                    {createSlots(3, shopCharacters, "shop", handleDragStart, handleDrop, setSelectedCharacter)}
+                    {createSlots(SHOP_SIZE, shop.offers, "shop", handleDragStart, handleDrop, setSelectedCharacter)}
                     <div className='retry-roll'>
-                        <img src='./images/retry.png' alt='Reroll shop' onClick={() => rerollTheShop()}/>
-                        {paidReroll && <span className='retry-roll-price'>1</span>}
+                        <img src='./images/retry.png' alt='Reroll shop' onClick={rerollShop}/>
+                        <span className='retry-roll-price'>{rerollCost}</span>
                     </div>
                     <span className="wallet">Wallet: {wallet} <img src='./images/gold.png' alt='Gold' /></span>
                 </div>
                 <div className="player-board">
                     <div className="character-board">
-                        {createSlots(8, teamPlayer, "team", handleDragStart, handleDrop, setSelectedCharacter)}
+                        {createSlots(TEAM_SIZE, team, "team", handleDragStart, handleDrop, setSelectedCharacter)}
                     </div>
                 </div>
                 <div className="character-options">
-                    {createSlots(5, benchPlayer, "bench", handleDragStart, handleDrop, setSelectedCharacter)}
-                    
+                    {createSlots(BENCH_SIZE, bench, "bench", handleDragStart, handleDrop, setSelectedCharacter)}
+
                 </div>
-                {teamPlayer.some(character => character !== null) && <Link to="/battle" className="start-battle">Start Battle</Link>}
+                {hasTeam && <Link to="/battle" className="start-battle">Start Battle</Link>}
             </div>
-            
+
         </>
     )
 }

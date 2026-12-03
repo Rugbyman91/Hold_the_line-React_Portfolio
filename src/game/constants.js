@@ -3,6 +3,7 @@ export const ROW_SIZE = 4
 export const TEAM_SIZE = ROW_SIZE * 2 // frontrow (0-3) + backrow (4-7)
 export const BENCH_SIZE = 5
 export const SHOP_SIZE = 3
+export const REROLL_COST = 1 // the first reroll of every round is free
 
 // Run setup
 export const STARTING_GOLD = 4

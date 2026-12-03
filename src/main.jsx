@@ -7,12 +7,12 @@ import {
 } from "react-router"
 // The react-router/dom provider wires up ReactDOM.flushSync (used by useRunNavigation)
 import { RouterProvider } from "react-router/dom"
-import './index.css'
+import './styles/global.css'
 import GameProvider from './game/GameProvider.jsx'
 import Layout from './components/Layout.jsx'
-import Home from './pages/home.jsx'
-import Organiser from './pages/organiser.jsx'
-import Battle from './pages/battle.jsx'
+import Home from './pages/Home.jsx'
+import Organiser from './pages/Organiser.jsx'
+import Battle from './pages/Battle.jsx'
 import { ShopProtection, BattleProtection } from './components/RouteProtection.jsx'
 
 const router = createHashRouter(

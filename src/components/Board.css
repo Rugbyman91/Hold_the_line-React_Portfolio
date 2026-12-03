@@ -1,0 +1,32 @@
+/* =========================
+   PLAYER BOARD
+========================= */
+
+.player-board {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 100%;
+  padding: var(--space);
+
+  background-color: gray;
+  border-radius: clamp(12px, 3vh, 25px);
+}
+
+/* =========================
+   CHARACTER GRID
+========================= */
+
+.character-board {
+  display: grid;
+
+  grid-template-columns: repeat(4, var(--slot-w));
+  grid-template-rows: repeat(2, var(--slot-h));
+
+  column-gap: clamp(8px, 2vw, 25px);
+  row-gap: var(--space);
+
+  justify-content: center;
+  align-content: center;
+}

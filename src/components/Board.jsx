@@ -1,5 +1,6 @@
 import CharacterSlot from "./CharacterSlot"
 import { ROW_SIZE, TEAM_SIZE } from "../game/constants"
+import './Board.css'
 
 const allIndexes = Array.from({ length: TEAM_SIZE }, (_, index) => index)
 const FRONTROW_FIRST = allIndexes

@@ -1,4 +1,4 @@
-import { baseCharacters, getEvoCharacterById } from "../Data/Characters/characterManager"
+import { baseCharacters, getEvoCharacterById } from "../data/characters"
 import { SHOP_SIZE } from "./constants"
 
 // Returns SHOP_SIZE random base characters from the selected factions, limited to the current tier.

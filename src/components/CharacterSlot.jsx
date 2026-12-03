@@ -1,3 +1,5 @@
+import './CharacterSlot.css'
+
 // One slot on a board, the bench or the shop.
 // With onTap it is interactive (organiser): tappable/clickable, draggable and a drop target.
 // Every slot carries data-index/data-source, used by the battle animations.
@@ -44,12 +46,13 @@ export default function CharacterSlot({
                         onDragStart={interactive ? () => onDragStart(index, source) : undefined}
                     >
                         <img src={unit.image} alt={unit.name} draggable={false} />
-                    </div>
 
-                    <div className="card-details">
-                        <span className="hp">{unit.hp}</span>
-                        {showPrice && <span className="gold">{unit.price}</span>}
-                        <span className="strength">{unit.strength}</span>
+                        {/* Stats sit on top of the picture: hp bottom-left, strength bottom-right */}
+                        <div className="card-details">
+                            <span className="hp" title="Health">{unit.hp}</span>
+                            {showPrice && <span className="gold" title="Price">{unit.price}</span>}
+                            <span className="strength" title="Strength">{unit.strength}</span>
+                        </div>
                     </div>
                 </>
             )}

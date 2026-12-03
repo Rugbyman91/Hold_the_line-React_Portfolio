@@ -1,0 +1,71 @@
+/* =========================
+   CHARACTER DETAIL
+========================= */
+
+.character-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  width: min(500px, 90%);
+  /* 40px margin top + bottom must fit in the viewport too */
+  max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 80px);
+  padding: clamp(15px, 4vw, 25px);
+
+  box-sizing: border-box;
+
+  background-color: white;
+  border-radius: 15px;
+  margin: 40px 0;
+}
+
+.character-detail h2 {
+  margin-top: 0;
+  font-size: clamp(18px, 3vw, 24px);
+  flex-shrink: 0;
+}
+
+/* The image is the only part allowed to shrink, so the text always stays inside the box */
+.character-detail img {
+  max-width: 100%;
+  max-height: 500px;
+  min-height: 0;
+  flex: 0 1 auto;
+
+  object-fit: contain;
+}
+
+.character-detail p{
+  margin-top: 10px;
+  margin-bottom: 0;
+  font-size: clamp(18px, 3vw, 30px);
+  flex-shrink: 0;
+}
+
+.character-detail.evolved {
+    background: linear-gradient(135deg, #fff4a3, #ffd700, #b8860b);
+    border: 2px solid #fff1a8;
+    box-shadow:
+        0 0 6px rgba(255, 215, 0, 0.8),
+        inset 0 0 8px rgba(255, 255, 255, 0.5);
+}
+
+.character-detail.normal{
+  background: linear-gradient(135deg, #f5faff, #dceeff, #c5ddf5);
+    border: 2px solid #8eb8dc;
+    border-radius: 8px;
+
+    box-shadow:
+        0 1px 4px rgba(40, 90, 130, 0.25),
+        inset 0 0 5px rgba(255, 255, 255, 0.7);
+}
+
+/* Low screens (phone in landscape) */
+@media (max-height: 500px) {
+  .character-detail {
+    margin: 12px 0;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+}

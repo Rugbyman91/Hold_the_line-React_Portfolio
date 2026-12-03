@@ -1,0 +1,26 @@
+/* =========================
+   FOOTER
+========================= */
+
+footer {
+  height: var(--footer-h);
+  flex-shrink: 0;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background-color: black;
+  color: bisque;
+  font-size: 13px;
+}
+
+footer p {
+  margin: 0;
+}
+
+@media (max-height: 500px) {
+  footer {
+    display: none;
+  }
+}

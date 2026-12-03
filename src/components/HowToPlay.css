@@ -1,0 +1,103 @@
+/* =========================
+     How To Play
+========================= */
+
+.HowToPlay{
+  background-color: wheat;
+  width: 75vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  border-radius: 15px;
+  margin-top: 40px;
+}
+
+.HowToPlay h1{
+  text-decoration: underline;
+}
+
+.HowToPlay p{
+  max-width: 40vw;
+  
+  padding-left: 20px;
+  text-indent: -15px;
+}
+
+.HowToPlay ul{
+  max-width: 50vw;
+}
+
+.HowToPlay li{
+  padding-bottom: 10px;
+}
+
+.HowToPlay-image{
+  width: 60vw;
+  padding: 30px;
+}
+
+.card-explanation{
+  margin: 10px 0px;
+  width: 40vw;
+  display: flex;
+  gap: 20px;
+}
+
+.red{
+  background-color: red;
+  padding: 3px;
+  border-radius: 4px;
+}
+
+.purple{
+  background-color: purple;
+  color: white;
+  padding: 3px;
+  border-radius: 4px;
+}
+
+.green{
+  background-color: greenyellow;
+  padding: 3px;
+  border-radius: 4px;
+}
+
+.orange{
+  background-color: orange;
+  padding: 3px;
+  border-radius: 4px;
+}
+
+.yellow{
+  background-color: gold;
+  padding: 3px;
+  border-radius: 4px;
+}
+
+/* Narrow screens: How to play uses (almost) the full width */
+@media (max-width: 900px) {
+  .HowToPlay {
+    width: 94vw;
+    padding: 12px;
+  }
+
+  .HowToPlay p,
+  .HowToPlay ul,
+  .card-explanation {
+    max-width: none;
+    width: auto;
+  }
+
+  .HowToPlay-image {
+    width: 85vw;
+    padding: 10px 0;
+  }
+}
+
+/* Low screens (phone in landscape) */
+@media (max-height: 500px) {
+  .HowToPlay {
+    margin-top: 12px;
+  }
+}

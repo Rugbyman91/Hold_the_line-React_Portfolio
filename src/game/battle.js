@@ -1,4 +1,4 @@
-import { getCharacterById, getEvoCharacterById, factions } from '../Data/Characters/characterManager'
+import { getCharacterById, getEvoCharacterById, factions } from "../data/characters"
 import { TEAM_SIZE, ROW_SIZE } from './constants'
 
 // Battle rules

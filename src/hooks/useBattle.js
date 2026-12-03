@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { useGame } from "../game/GameContext"
-import { getWave } from "../Data/waveManager"
+import { getWave } from "../data/waves"
 import { createEnemyTeam, runBattle } from "../game/battle"
 import { FINAL_WAVE } from "../game/constants"
 import { animateAttack, animateHit } from "./battleAnimations"

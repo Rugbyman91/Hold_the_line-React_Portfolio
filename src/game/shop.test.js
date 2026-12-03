@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import { rollShopOptions, checkUpgrade } from "./shop"
-import { getCharacterById } from "../Data/Characters/characterManager"
+import { getCharacterById } from "../data/characters"
 import { createEmptyTeam, createEmptyBench } from "./rules"
 import { SHOP_SIZE } from "./constants"
 

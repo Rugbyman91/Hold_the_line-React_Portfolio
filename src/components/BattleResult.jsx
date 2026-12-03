@@ -1,6 +1,6 @@
 import { NavLink } from "react-router"
 import ResolutionScreen from "./ResolutionScreen"
-import { useRunNavigation, handledBy } from "../game/useRunNavigation"
+import { useRunNavigation, handledBy } from "../hooks/useRunNavigation"
 import { FINAL_WAVE } from "../game/constants"
 
 // The screen shown after a battle; result is "won", "lost" or "victory"

@@ -1,0 +1,205 @@
+/* =========================
+   CHARACTER SLOT
+========================= */
+
+.character-slot {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+
+    width: var(--slot-w);
+    height: var(--slot-h);
+    flex: 0 0 auto;
+    padding: 2px;
+
+    background-color: white;
+    border-radius: 8px;
+    overflow: visible;
+}
+
+.character-slot.interactive {
+    cursor: pointer;
+}
+
+.character-slot.selected {
+    outline: 3px solid #ffd700;
+    outline-offset: 2px;
+    box-shadow: 0 0 12px 2px rgba(255, 215, 0, 0.9);
+}
+
+.character-slot:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 2px;
+}
+
+.character-slot.evolved {
+    background: linear-gradient(135deg, #fff4a3, #ffd700, #b8860b);
+    border: 2px solid #fff1a8;
+    box-shadow:
+        0 0 6px rgba(255, 215, 0, 0.8),
+        inset 0 0 8px rgba(255, 255, 255, 0.5);
+}
+
+.character-slot.normal{
+  background: linear-gradient(135deg, #f5faff, #dceeff, #c5ddf5);
+    border: 2px solid #8eb8dc;
+    border-radius: 8px;
+
+    box-shadow:
+        0 1px 4px rgba(40, 90, 130, 0.25),
+        inset 0 0 5px rgba(255, 255, 255, 0.7);
+}
+
+/* =========================
+   CHARACTER NAME
+========================= */
+
+.character-slot h4 {
+  margin: 0;
+
+  font-size: var(--card-font);
+  line-height: 1.15;
+  text-align: center;
+
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* =========================
+   CHARACTER IMAGE
+========================= */
+
+/* The picture takes all the height left under the name; the stats are laid on top of it */
+.card {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin-top: 1px;
+}
+
+.card img {
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+  border-radius: 4px;
+  display: block;
+}
+
+/* =========================
+   CHARACTER STATS
+========================= */
+
+/* Row over the bottom of the picture, pushed slightly past its corners */
+.card-details {
+  position: absolute;
+  left: calc(var(--slot-h) * -0.04);
+  right: calc(var(--slot-h) * -0.04);
+  bottom: calc(var(--slot-h) * -0.04);
+
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+
+  font-size: var(--card-font);
+  font-weight: bold;
+  pointer-events: none; /* taps and drags go to the card itself */
+}
+
+.hp {
+  background-image: url('../assets/images/heart.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+
+  color: greenyellow;
+
+  width: calc(var(--slot-h) * 0.25);
+  height: calc(var(--slot-h) * 0.25);
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.gold{
+  background-image: url('../assets/images/gold.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+
+  color: black;
+
+  width: calc(var(--slot-h) * 0.2);
+  height: calc(var(--slot-h) * 0.2);
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.strength{
+  background-image: url('../assets/images/shield.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+
+  color: black;
+
+  width: calc(var(--slot-h) * 0.25);
+  height: calc(var(--slot-h) * 0.25);
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* =========================
+     ATTACK ANIMATIONS
+========================= */
+
+.attacking {
+    animation: attack 0.4s ease-in-out;
+    z-index: 10;
+}
+
+@keyframes attack {
+    0% {
+        transform: scale(1) rotate(0deg);
+    }
+
+    30% {
+        transform: scale(1.1) rotate(var(--angle));
+    }
+
+    70% {
+        transform:
+            translate(var(--move-x), var(--move-y))
+            scale(1.1)
+            rotate(var(--angle));
+    }
+
+    100% {
+        transform: translate(0, 0) scale(1);
+    }
+}
+
+.hit {
+    position: relative;
+    filter: brightness(1.3);
+    transform: scale(1.05);
+}
+
+.hit::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: red;
+    opacity: 0.6;
+    border-radius: inherit;
+    pointer-events: none;
+}

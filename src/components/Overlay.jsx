@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import './Overlay.css'
 
 // Dark full-screen layer above the page. With onClose, a click or Escape closes it.
 // Content that should not close on click stops the click itself (see CharacterDetail).

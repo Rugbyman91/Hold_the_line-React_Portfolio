@@ -1,6 +1,7 @@
 import { NavLink } from "react-router"
-import { useRunNavigation, handledBy } from "../game/useRunNavigation"
+import { useRunNavigation, handledBy } from "../hooks/useRunNavigation"
 import { useFullscreen } from "../hooks/useFullscreen"
+import './Header.css'
 
 export default function Header(){
     const { resetGame } = useRunNavigation()

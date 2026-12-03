@@ -1,0 +1,39 @@
+/* =========================
+   HEADER
+========================= */
+
+header {
+  height: var(--header-h);
+  flex-shrink: 0;
+  background-color: gray;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 clamp(10px, 3vw, 20px);
+}
+
+.game-title {
+  color: black;
+  font-weight: bolder;
+  font-size: clamp(16px, 4vh, 20px);
+  font-style: italic;
+}
+
+.header-button {
+  margin-left: auto;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: calc(var(--header-h) * 0.7);
+  height: calc(var(--header-h) * 0.7);
+  padding: 0;
+
+  background-color: white;
+  color: rgb(65, 63, 63);
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}

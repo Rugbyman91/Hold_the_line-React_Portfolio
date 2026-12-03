@@ -1,3 +1,5 @@
+import './CharacterDetail.css'
+
 export default function CharacterDetail({ unit }) {
     return (
         <div

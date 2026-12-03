@@ -1,3 +1,5 @@
+import './HowToPlay.css'
+
 export default function HowToPlay(){
     return(
         <div className="HowToPlay">

@@ -1,3 +1,5 @@
+import './ResolutionScreen.css'
+
 // Shared layout for the end-of-battle screens: a coloured title, free content and
 // the action buttons at the bottom.
 export default function ResolutionScreen({ title, titleClass, actions, children }) {

@@ -1,3 +1,5 @@
+import './RotateDevice.css'
+
 // Covers the game on phones held upright (shown by CSS only: see .rotate-device).
 // The game is designed for landscape; on iOS this is the only way to "force" it.
 export default function RotateDevice() {

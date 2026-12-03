@@ -1,0 +1,72 @@
+/* =========================
+   GLOBAL
+========================= */
+
+/* The game is a fixed screen (no page scroll) that scales with the viewport HEIGHT as well
+   as its width, so it fits a desktop window, the itch.io embed and a phone in landscape. */
+:root {
+  --header-h: clamp(36px, 9vh, 64px);
+  --header-h: clamp(36px, 9dvh, 64px);
+  --footer-h: 32px;
+  --screen-h: calc(100vh - var(--header-h) - var(--footer-h));
+  --screen-h: calc(100dvh - var(--header-h) - var(--footer-h));
+
+  /* Spacing that shrinks on low screens */
+  --space: clamp(4px, 1.6vh, 14px);
+}
+
+/* Low screens (phone in landscape): drop the footer, every pixel counts */
+@media (max-height: 500px) {
+  :root {
+    --footer-h: 0px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+}
+
+.layout {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto; /* fallback for screens that are really too small */
+  overflow-x: hidden;
+}
+
+/* =========================
+   SHARED BUTTON (home, battle result)
+========================= */
+
+.start-run {
+    background-color: purple;
+    color: yellow;
+    font-weight: bold;
+    font-size: clamp(14px, 2vw, 18px);
+    text-decoration: none;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    min-width: clamp(120px, 20vw, 160px);
+    min-height: clamp(40px, 11vh, 65px);
+    cursor: pointer;
+
+    border-radius: 5px;
+    border: 2px solid yellow;
+    padding: 10px clamp(14px, 3vw, 20px);
+
+    white-space: nowrap;
+}

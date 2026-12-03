@@ -8,8 +8,8 @@ import {
     createEnemyTeam,
     getEnemyFaction,
 } from "./battle"
-import { getWave } from "../Data/waveManager"
-import { factions } from "../Data/Characters/characterManager"
+import { getWave } from "../data/waves"
+import { factions } from "../data/characters"
 import { createEmptyTeam } from "./rules"
 
 afterEach(() => {

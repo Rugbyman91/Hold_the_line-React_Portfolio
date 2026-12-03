@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { gameReducer, createInitialState } from "./gameReducer"
-import { getCharacterById, baseCharacters } from "../Data/Characters/characterManager"
+import { getCharacterById, baseCharacters } from "../data/characters"
 import {
     STARTING_GOLD,
     STARTING_WAVE,

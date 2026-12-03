@@ -7,25 +7,28 @@ export const basePrice = {
   4: 5,
 };
 
+// Evolved stats = round(stat × evoFactor). Target: an evolved unit is worth about
+// 2.5 copies in one slot; glass cannons get a higher factor, as one big pool of hp
+// does less for them. (Factors are estimates, still to be checked in the balance simulation.)
 export const classStats = {
-  knight: { tier: 1, hp: 40, strength: 12, evoHp: 65, evoStrength: 24 },
-  archer: { tier: 1, hp: 26, strength: 14, evoHp: 40, evoStrength: 25 },
-  mage: { tier: 2, hp: 23, strength: 18, evoHp: 35, evoStrength: 31 },
-  monk: { tier: 2, hp: 37, strength: 16, evoHp: 58, evoStrength: 30 },
-  cleric: { tier: 3, hp: 44, strength: 12, evoHp: 70, evoStrength: 22 },
-  rogue: { tier: 3, hp: 34, strength: 21, evoHp: 44, evoStrength: 42 },
-  paladin: { tier: 4, hp: 58, strength: 16, evoHp: 94, evoStrength: 32 },
-  summoner: { tier: 4, hp: 32, strength: 22, evoHp: 49, evoStrength: 35 },
+  knight: { tier: 1, hp: 34, strength: 12, evoFactor: 2.1 },
+  archer: { tier: 1, hp: 26, strength: 14, evoFactor: 2.1 },
+  mage: { tier: 2, hp: 25, strength: 20, evoFactor: 2.35 },
+  monk: { tier: 2, hp: 33, strength: 16, evoFactor: 2.15 },
+  cleric: { tier: 3, hp: 44, strength: 14, evoFactor: 2.1 },
+  rogue: { tier: 3, hp: 34, strength: 20, evoFactor: 2.35 },
+  paladin: { tier: 4, hp: 56, strength: 16, evoFactor: 2.1 },
+  summoner: { tier: 4, hp: 36, strength: 24, evoFactor: 2.45 },
 };
 
 export const raceModifiers = {
   human: { hpMult: 1.0, strMult: 1.0, priceMod: 0 },
-  elf: { hpMult: 0.85, strMult: 1.3, priceMod: 0 },
-  undead: { hpMult: 0.9, strMult: 1.25, priceMod: 1 },
-  orc: { hpMult: 1.15, strMult: 1.15, priceMod: 1 },
-  beast: { hpMult: 1.2, strMult: 1.1, priceMod: 1 },
-  dwarf: { hpMult: 1.35, strMult: 1.0, priceMod: 1 },
-  dragon: { hpMult: 1.3, strMult: 1.35, priceMod: 2 },
+  elf: { hpMult: 0.8, strMult: 1.25, priceMod: 0 },
+  undead: { hpMult: 1.15, strMult: 1.3, priceMod: 1 },
+  orc: { hpMult: 1.25, strMult: 1.15, priceMod: 1 },
+  beast: { hpMult: 1.35, strMult: 1.1, priceMod: 1 },
+  dwarf: { hpMult: 1.45, strMult: 1.0, priceMod: 1 },
+  dragon: { hpMult: 1.4, strMult: 1.4, priceMod: 2 },
 };
 
 export const characterDefinitions = [

@@ -1,7 +1,6 @@
 import React from "react";
 import { NavLink } from "react-router"
 import { factions } from "../Data/Characters/characterManager";
-import '../App.css'
 import HowToPlay from "../components/HowToPlay"
 import Overlay from "../components/Overlay"
 import { useGame } from "../game/GameContext"

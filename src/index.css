@@ -2,9 +2,24 @@
    GLOBAL
 ========================= */
 
+/* The game is a fixed screen (no page scroll) that scales with the viewport HEIGHT as well
+   as its width, so it fits a desktop window, the itch.io embed and a phone in landscape. */
 :root {
-  --slot-w: clamp(55px, 8vw, 80px);
-  --slot-h: clamp(75px, 10vw, 100px);
+  --header-h: clamp(36px, 9vh, 64px);
+  --header-h: clamp(36px, 9dvh, 64px);
+  --footer-h: 32px;
+  --screen-h: calc(100vh - var(--header-h) - var(--footer-h));
+  --screen-h: calc(100dvh - var(--header-h) - var(--footer-h));
+
+  /* Spacing that shrinks on low screens */
+  --space: clamp(4px, 1.6vh, 14px);
+}
+
+/* Low screens (phone in landscape): drop the footer, every pixel counts */
+@media (max-height: 500px) {
+  :root {
+    --footer-h: 0px;
+  }
 }
 
 * {
@@ -12,23 +27,22 @@
 }
 
 body {
-  margin: 0;;
+  margin: 0;
   font-family: Arial, sans-serif;
 }
 
 .layout {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
 
 main {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto; /* fallback for screens that are really too small */
   overflow-x: hidden;
-}
-
-.indent {
-  margin-left: clamp(10px, 2vw, 20px);
 }
 
 /* =========================
@@ -36,68 +50,66 @@ main {
 ========================= */
 
 header {
-  min-height: 80px;
+  height: var(--header-h);
+  flex-shrink: 0;
   background-color: gray;
 
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding: 10px clamp(10px, 3vw, 20px);
+  padding: 0 clamp(10px, 3vw, 20px);
 }
 
 .game-title {
   color: black;
   font-weight: bolder;
-  font-size: larger;
+  font-size: clamp(16px, 4vh, 20px);
   font-style: italic;
 }
 
-header nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+.header-button {
   margin-left: auto;
-}
 
-header nav button {
-  height: 30px;
-  min-width: 60px;
-}
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
-header nav a {
+  width: calc(var(--header-h) * 0.7);
+  height: calc(var(--header-h) * 0.7);
+  padding: 0;
+
   background-color: white;
   color: rgb(65, 63, 63);
-
-  font-weight: bold;
-  font-size: clamp(13px, 1.6vw, 16px);
-  text-decoration: none;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  height: 40px;
-  padding: 0 16px;
-
+  border: none;
   border-radius: 5px;
-  white-space: nowrap;
+  cursor: pointer;
 }
-
 
 /* =========================
    FOOTER
 ========================= */
 
 footer {
+  height: var(--footer-h);
+  flex-shrink: 0;
+
   display: flex;
   justify-content: center;
+  align-items: center;
 
   background-color: black;
   color: bisque;
-  padding: 8px 0;
+  font-size: 13px;
+}
 
-  margin-top: 5vh;
+footer p {
+  margin: 0;
+}
+
+@media (max-height: 500px) {
+  footer {
+    display: none;
+  }
 }
 
 /* =========================
@@ -106,151 +118,188 @@ footer {
 
 .home-background{
   margin-left: clamp(10px, 2vw, 20px);
-  margin-top: 10vh;
+  margin-top: clamp(8px, 5vh, 10vh);
 }
 .home-background h1{
   text-decoration: underline;
-  margin-bottom: 5vh;
+  font-size: clamp(22px, 6vh, 32px);
+  margin: 0 0 clamp(8px, 3vh, 5vh);
 }
 
 
 /* =========================
-   ORGANISER CONTAINER
+   ORGANISER + BATTLE SCREEN
 ========================= */
 
 .character-container {
+  /* Both screens show 4 rows of card slots (shop / board / board / bench, or two boards).
+     The slot height is whatever is left of the screen height after the spacing:
+     --layout-spaces counts the --space gaps (margins, paddings, gaps) stacked vertically. */
+  --layout-spaces: 13;
+  --slot-h: clamp(
+    44px,
+    min(11vw, calc((var(--screen-h) - var(--layout-spaces) * var(--space) - 8px) / 4)),
+    110px
+  );
+  --slot-w: calc(var(--slot-h) * 0.8);
+  --card-font: clamp(8px, calc(var(--slot-h) * 0.11), 12px);
+
+  position: relative;
+
   display: flex;
   flex-direction: column;
   align-items: center;
 
-  gap: clamp(12px, 2vw, 20px);
+  gap: var(--space);
 
-  width: min(1000px, 94%);
-  margin: clamp(15px, 3vw, 25px) auto;
-  padding: clamp(12px, 3vw, 25px);
+  width: min(1000px, 96%);
+  margin: var(--space) auto;
+  padding: var(--space);
 
   background-color: blue;
-  border-radius: 25px;
+  border-radius: clamp(12px, 3vh, 25px);
 }
 
-.start-battle{
-  background-color: purple;
-  color: yellow;
+.wave-label {
+  margin: 0;
+  font-size: clamp(12px, 3vh, 20px);
+  white-space: nowrap;
+}
+
+.start-battle,
+.sell-button {
   font-weight: bold;
-  font-size: clamp(14px, 2vw, 18px);
+  font-size: clamp(12px, 2.6vh, 18px);
   text-decoration: none;
 
   display: flex;
   justify-content: center;
   align-items: center;
+  gap: 6px;
 
-  width: fit-content;
-  min-width: 100px;
-  min-height: 45px;
+  min-height: clamp(30px, 7vh, 45px);
+  padding: 4px clamp(10px, 2vw, 20px);
 
   border-radius: 5px;
   border: 2px solid yellow;
-  padding: 10px clamp(14px, 3vw, 20px);
-
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.start-battle {
+  background-color: purple;
+  color: yellow;
+}
+
+.sell-button {
+  background-color: rgb(150, 30, 30);
+  color: white;
+  font-family: inherit;
+}
+
+.sell-button .gold {
+  margin-top: 0;
+  width: auto;
+  min-width: 1.6em;
+  height: 1.6em;
+  font-size: 0.75em;
 }
 
 .wallet {
-  position: absolute;
-  right: clamp(8px, 2vw, 20px);
-
   display: flex;
   align-items: center;
   gap: 8px;
 
-  font-size: clamp(11px, 1.6vw, 14px);
+  font-size: clamp(11px, 2.4vh, 14px);
   white-space: nowrap;
 }
 
 .wallet img {
-  width: clamp(14px, 2vw, 20px);
+  width: clamp(14px, 3vh, 20px);
   max-height: 20px;
 }
 
 .retry-roll {
   position: relative;
+  display: flex;
+  padding: 4px;
+
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.retry-roll img {
+  height: clamp(20px, 5vh, 28px);
 }
 
 .retry-roll-price {
   position: absolute;
 
-  right: -8px;
-  bottom: -8px;
+  right: -6px;
+  bottom: -6px;
 
-  width: clamp(22px, 4vw, 30px);
-  height: clamp(22px, 4vw, 30px);
+  width: 65%;
+  height: 65%;
 
   display: flex;
   justify-content: center;
   align-items: center;
 
-  font-size: clamp(11px, 1.6vw, 14px);
+  font-size: clamp(10px, 2.2vh, 14px);
   z-index: 2;
 
   background-image: url('./assets/images/gold.png');
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
-
-  height: 65%;
-  width: 65%;
 }
 
 /* =========================
-   SHOP + BENCH
+   SLOT ROWS (shop + bench)
 ========================= */
 
-.character-options {
-  position: relative;
-
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+/* Three columns: the slots exactly centred (in line with the board below),
+   extra controls left and right of them */
+.slot-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-
-  gap: clamp(12px, 3vw, 25px);
+  column-gap: clamp(8px, 2vw, 25px);
 
   width: 100%;
-  min-height: 115px;
-  padding: 10px clamp(15px, 3vw, 25px);
+  padding: var(--space) clamp(10px, 2vw, 25px);
 
   background-color: gray;
-  border-radius: 20px;
+  border-radius: clamp(10px, 3vh, 20px);
 }
 
-.character-options img {
-  height: clamp(20px, 3vw, 25px);
-  cursor: pointer;
-}
-
-/* Shop row: offers exactly centred (in line with the board below),
-   reroll right next to them, wallet against the right edge */
-.character-options.shop-row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+.slot-row-left,
+.slot-row-right {
+  display: flex;
   align-items: center;
+  gap: clamp(6px, 1.5vw, 16px);
+  min-width: 0;
 }
 
-.shop-offers {
+.slot-row-left {
+  grid-column: 1;
+  justify-content: space-between; /* wave label at the edge, sell button next to the slots */
+}
+
+.slot-row-center {
   grid-column: 2;
   display: flex;
-  gap: clamp(10px, 3vw, 25px); /* same as the board's column gap */
+  gap: clamp(8px, 2vw, 25px); /* same as the board's column gap */
 }
 
-.shop-row .retry-roll {
+.slot-row-right {
   grid-column: 3;
-  justify-self: start;
-  margin-left: clamp(12px, 3vw, 25px);
+  justify-content: space-between; /* reroll next to the slots, wallet at the edge */
 }
 
-.shop-row .wallet {
-  top: 50%;
-  transform: translateY(-50%);
+.slot-row-right .start-battle {
+  margin-left: auto;
 }
 
 
@@ -264,11 +313,10 @@ footer {
   align-items: center;
 
   width: 100%;
-  min-height: 230px;
-  padding: 10px;
+  padding: var(--space);
 
   background-color: gray;
-  border-radius: 25px;
+  border-radius: clamp(12px, 3vh, 25px);
 }
 
 
@@ -282,8 +330,8 @@ footer {
   grid-template-columns: repeat(4, var(--slot-w));
   grid-template-rows: repeat(2, var(--slot-h));
 
-  column-gap: clamp(10px, 3vw, 25px);
-  row-gap: clamp(8px, 2vw, 15px);
+  column-gap: clamp(8px, 2vw, 25px);
+  row-gap: var(--space);
 
   justify-content: center;
   align-content: center;
@@ -303,10 +351,26 @@ footer {
     width: var(--slot-w);
     height: var(--slot-h);
     flex: 0 0 auto;
+    padding: 2px;
 
     background-color: white;
     border-radius: 8px;
     overflow: visible;
+}
+
+.character-slot.interactive {
+    cursor: pointer;
+}
+
+.character-slot.selected {
+    outline: 3px solid #ffd700;
+    outline-offset: 2px;
+    box-shadow: 0 0 12px 2px rgba(255, 215, 0, 0.9);
+}
+
+.character-slot:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 2px;
 }
 
 .character-slot.evolved {
@@ -335,7 +399,8 @@ footer {
 .character-slot h4 {
   margin: 0;
 
-  font-size: clamp(9px, 1.4vw, 11px);
+  font-size: var(--card-font);
+  line-height: 1.15;
   text-align: center;
 
   white-space: nowrap;
@@ -357,7 +422,7 @@ footer {
 }
 
 .card img {
-  height: clamp(45px, 7vw, 60px);
+  height: calc(var(--slot-h) * 0.5);
   max-width: 100%;
 
   object-fit: cover;
@@ -374,7 +439,7 @@ footer {
   justify-content: space-between;
 
   width: 100%;
-  font-size: clamp(10px, 1.4vw, 11px);
+  font-size: var(--card-font);
 }
 
 .hp {
@@ -385,8 +450,8 @@ footer {
 
   color: greenyellow;
 
-  width: clamp(18px, 3vw, 25px);
-  height: clamp(18px, 3vw, 25px);
+  width: calc(var(--slot-h) * 0.22);
+  height: calc(var(--slot-h) * 0.22);
 
   display: flex;
   justify-content: center;
@@ -401,9 +466,9 @@ footer {
 
   color: black;
 
-  width: clamp(14px, 2.4vw, 18px);
-  height: clamp(14px, 2.4vw, 18px);
-  margin-top: 8px;
+  width: calc(var(--slot-h) * 0.18);
+  height: calc(var(--slot-h) * 0.18);
+  margin-top: calc(var(--slot-h) * 0.07);
 
   display: flex;
   justify-content: center;
@@ -418,14 +483,13 @@ footer {
 
   color: black;
 
-  width: clamp(18px, 3vw, 25px);
-  height: clamp(18px, 3vw, 25px);
+  width: calc(var(--slot-h) * 0.22);
+  height: calc(var(--slot-h) * 0.22);
 
   display: flex;
   justify-content: center;
   align-items: center;
 }
-
 
 /* =========================
    FACTION HOME PAGE
@@ -436,15 +500,15 @@ footer {
   flex-wrap: wrap;
   justify-content: center;
 
-  margin-top: clamp(20px, 5vw, 60px);
-  gap: clamp(20px, 4vw, 50px);
+  margin-top: clamp(12px, 5vh, 60px);
+  gap: clamp(10px, min(4vw, 4vh), 50px);
   padding: 0 20px;
 }
 
 .faction-navigation button {
   background-color: blue;
 
-  padding: clamp(12px, 2.5vw, 20px) clamp(24px, 5vw, 40px);
+  padding: clamp(8px, 2.5vh, 20px) clamp(20px, 4vw, 40px);
 
   color: rgb(248, 213, 14);
   font-weight: bold;
@@ -456,7 +520,7 @@ footer {
   justify-content: center;
   align-items: center;
 
-  min-height: 45px;
+  min-height: clamp(34px, 9vh, 45px);
   width: fit-content;
 
   border-radius: 5px;
@@ -481,8 +545,9 @@ footer {
     justify-content: center;
     align-items: center;
 
-    min-width: 160px;
-    min-height: 65px;
+    min-width: clamp(120px, 20vw, 160px);
+    min-height: clamp(40px, 11vh, 65px);
+    cursor: pointer;
 
     border-radius: 5px;
     border: 2px solid yellow;
@@ -567,12 +632,9 @@ footer {
   display: flex;
   gap: 40px;
   justify-content: center;
-  margin-top: 5vh;
+  margin-top: clamp(12px, 5vh, 40px);
 }
 
-.test{
-  background-color: wheat;
-}
 /* =========================
    CHARACTER DETAIL OVERLAY
 ========================= */
@@ -771,40 +833,6 @@ li{
     pointer-events: none;
 }
 
-.battle-speed{
-  display: flex;
-  flex-wrap: wrap;
-  gap: clamp(10px, 2vw, 20px);
-  margin-left: auto;
-}
-
-.battle-speed button{
-  padding: 5px 10px;
-  background-color: rgb(148, 114, 3);
-  color: black;
-
-  border-radius: 6px;
-}
-
-/* =========================
-   SMALL-SCREEN FALLBACK
-========================= */
-
-@media (max-width: 420px) {
-  .character-options {
-    padding: 10px 12px;
-  }
-
-  .wallet,
-  .shop-row .wallet {
-    position: static;
-    transform: none;
-    grid-column: 1 / -1;
-    width: 100%;
-    justify-content: center;
-  }
-}
-
 /* =========================
    Battle resolution screen
 ========================= */
@@ -859,4 +887,146 @@ li{
   background-color: gold;
   padding: 14px;
   border-radius: 8px;
+}
+/* =========================
+   BATTLE SCREEN
+========================= */
+
+.battle-container {
+  --layout-spaces: 11; /* two boards, no shop or bench row */
+}
+
+/* Wave label and speed buttons float beside the centred boards */
+.battle-container .wave-label {
+  position: absolute;
+  top: calc(var(--space) * 2.5);
+  left: calc(var(--space) * 3);
+  z-index: 1;
+}
+
+.battle-speed {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--space) * 3);
+  transform: translateY(-50%);
+  z-index: 1;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+.battle-speed button {
+  min-width: 40px;
+  padding: 4px 10px;
+
+  background-color: rgb(148, 114, 3);
+  color: black;
+  font-size: clamp(11px, 2.4vh, 14px);
+
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* =========================
+   ROTATE YOUR DEVICE
+========================= */
+
+/* The game is played in landscape. Phones held upright get this screen instead
+   (tablets are wide enough to play upright too). */
+.rotate-device {
+  display: none;
+}
+
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) {
+  .rotate-device {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+
+    background-color: #111;
+    color: #ffd700;
+    font-size: 20px;
+    font-weight: bold;
+    text-align: center;
+  }
+
+  .rotate-device svg {
+    animation: rotate-hint 2s ease-in-out infinite;
+  }
+}
+
+@keyframes rotate-hint {
+  0%, 30% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(-90deg); }
+}
+
+/* =========================
+   LOW SCREENS (phone in landscape)
+========================= */
+
+@media (max-height: 500px) {
+  .resolution-screen {
+    margin: 10px 0;
+    padding: 12px;
+    min-height: 0;
+  }
+
+  .resolution-screen h1 {
+    margin: 0 0 8px;
+    padding: 8px 14px;
+  }
+
+  .resolution-screen h2 {
+    margin: 4px 0;
+    font-size: 18px;
+  }
+
+  .resolution-screen p {
+    margin: 4px 0;
+  }
+
+  .resolution-actions {
+    margin-top: 12px;
+  }
+
+  .resolution-screen a {
+    margin-bottom: 0;
+  }
+
+  .character-detail {
+    margin: 12px 0;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .HowToPlay {
+    margin-top: 12px;
+  }
+}
+
+/* Narrow screens: How to play uses (almost) the full width */
+@media (max-width: 900px) {
+  .HowToPlay {
+    width: 94vw;
+    padding: 12px;
+  }
+
+  .HowToPlay p,
+  .HowToPlay ul,
+  .card-explanation {
+    max-width: none;
+    width: auto;
+  }
+
+  .HowToPlay-image {
+    width: 85vw;
+    padding: 10px 0;
+  }
 }

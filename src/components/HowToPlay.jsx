@@ -35,13 +35,17 @@ export default function HowToPlay(){
                     <span className="purple">Your wallet:</span> This will tell you how many coins you have now.
                     </p>
                 <p>
-                    <span className="red">The Shop options:</span> Here you can see the units that are on sale, you buy them by dragging them into your
-                    army-space* or on your bench*.
+                    <span className="red">The Shop options:</span> Here you can see the units that are on sale. Buy one by dragging it into your
+                    army-space* or onto your bench*, or tap it and then tap an empty slot.
                     When you own 3 of the same base unit, they will combine into a stronger evolved unit.
                 </p>
                 <p>
-                    <span className="green">Reroll button:</span> With this button you can change the units that are available for sale. Your first reroll
-                    every round will be free, the next ones will cost you 1 coin. A reroll will always give you 3 new options.
+                    <span className="green">Reroll button:</span> With this button you can change the units that are available for sale. The coin shows
+                    the price: your first reroll every round is free, the next ones cost 1 coin. A reroll will always give you 3 new options.
+                </p>
+                <p>
+                    <span className="orange">Selling & details:</span> Tap one of your units to select it, then press Sell (or drag it back onto the shop).
+                    Tap a selected unit again to see its details.
                 </p>
                 <p>*The next part will explain more on the army-space and bench</p>
 
@@ -50,7 +54,7 @@ export default function HowToPlay(){
                 <p>
 
                     <span className="red">The Army-space:</span> These units in this formation will come with you to fight the next battle. The top
-                    row is the Frontline, the bottom row is the Backline.
+                    row is the Frontline, the bottom row is the Backline. Move or swap units by dragging them, or by tapping one and then another slot.
                     </p>
                 <p>
                     <span className="green">The Bench:</span> Here you can store interesting units that you don't want to take into battle with you

@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import { Link } from 'react-router'
 import { useGame } from '../game/GameContext'
-import { useUnitDragging } from '../hooks/useUnitDragging'
+import { useUnitControls } from '../hooks/useUnitControls'
 import { SHOP_SIZE, BENCH_SIZE } from '../game/constants'
 import Board from '../components/Board'
 import CharacterSlot from '../components/CharacterSlot'
@@ -10,51 +9,71 @@ import Overlay from '../components/Overlay'
 
 export default function Organiser(){
 
-    const { team, bench, wallet, wave, shop, hasTeam, rerollCost, rerollShop } = useGame()
-    const { startDrag, drop } = useUnitDragging()
-    const [selectedCharacter, setSelectedCharacter] = useState(null)
+    const { team, bench, wallet, wave, shop, hasTeam, rerollCost } = useGame()
+    const {
+        startDrag, drop, tap, selected, selectedUnit, canSell, sellSelected, reroll, detailUnit, closeDetail,
+    } = useUnitControls()
 
-    const slotProps = { onDragStart: startDrag, onDrop: drop, onSelect: setSelectedCharacter }
+    const slotProps = { onTap: tap, onDragStart: startDrag, onDrop: drop }
 
-    function renderRow(size, units, source, extraProps = {}) {
+    function renderSlots(size, units, source, extraProps = {}) {
         return Array.from({ length: size }, (_, index) => (
-            <CharacterSlot key={index} unit={units[index]} index={index} source={source} {...slotProps} {...extraProps} />
+            <CharacterSlot
+                key={index}
+                unit={units[index]}
+                index={index}
+                source={source}
+                isSelected={selected?.source === source && selected.index === index}
+                {...slotProps}
+                {...extraProps}
+            />
         ))
     }
 
     return(
         <>
-            <h1 className="indent">Shop Page</h1>
-            {selectedCharacter && (
-                <Overlay onClose={() => setSelectedCharacter(null)}>
-                    <CharacterDetail unit={selectedCharacter} />
+            {detailUnit && (
+                <Overlay onClose={closeDetail}>
+                    <CharacterDetail unit={detailUnit} />
                 </Overlay>
             )}
             <div className="character-container">
-                <h2>Upcoming wave: {wave}</h2>
 
-                {/* Dropping a unit anywhere on the shop sells it */}
-                <div className="character-options shop-row"
+                {/* Dropping a unit anywhere on the shop row sells it */}
+                <div className="character-options slot-row"
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={() => drop(null, "shop")}
                 >
-                    <div className="shop-offers">
-                        {renderRow(SHOP_SIZE, shop.offers, "shop", { showPrice: true })}
+                    <div className="slot-row-left">
+                        <h2 className="wave-label">Upcoming wave: {wave}</h2>
+                        {canSell && (
+                            <button className="sell-button" onClick={sellSelected}>
+                                Sell <span className="gold">+{selectedUnit.sellValue}</span>
+                            </button>
+                        )}
                     </div>
-                    <div className='retry-roll'>
-                        <img src='./images/retry.png' alt='Reroll shop' onClick={rerollShop}/>
-                        <span className='retry-roll-price'>{rerollCost}</span>
+                    <div className="slot-row-center">
+                        {renderSlots(SHOP_SIZE, shop.offers, "shop", { showPrice: true })}
                     </div>
-                    <span className="wallet">Wallet: {wallet} <img src='./images/gold.png' alt='Gold' /></span>
+                    <div className="slot-row-right">
+                        <button className="retry-roll" onClick={reroll} aria-label={`Reroll shop (${rerollCost} gold)`}>
+                            <img src='./images/retry.png' alt='' />
+                            <span className='retry-roll-price'>{rerollCost}</span>
+                        </button>
+                        <span className="wallet">Wallet: {wallet} <img src='./images/gold.png' alt='Gold' /></span>
+                    </div>
                 </div>
 
-                <Board units={team} source="team" {...slotProps} />
+                <Board units={team} source="team" selected={selected} {...slotProps} />
 
-                <div className="character-options">
-                    {renderRow(BENCH_SIZE, bench, "bench")}
+                <div className="character-options slot-row">
+                    <div className="slot-row-center">
+                        {renderSlots(BENCH_SIZE, bench, "bench")}
+                    </div>
+                    <div className="slot-row-right">
+                        {hasTeam && <Link to="/battle" className="start-battle">Start Battle</Link>}
+                    </div>
                 </div>
-
-                {hasTeam && <Link to="/battle" className="start-battle">Start Battle</Link>}
             </div>
         </>
     )

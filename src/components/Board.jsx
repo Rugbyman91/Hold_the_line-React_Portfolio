@@ -7,7 +7,8 @@ const BACKROW_FIRST = [...allIndexes.slice(ROW_SIZE), ...allIndexes.slice(0, ROW
 
 // A team in formation: frontrow (0-3) on top, backrow (4-7) below.
 // `mirrored` flips that for the enemy, so both frontrows face each other.
-export default function Board({ units, source, mirrored = false, ...slotProps }) {
+// `selected` is the { index, source } of the selected unit, if any.
+export default function Board({ units, source, mirrored = false, selected = null, ...slotProps }) {
     const order = mirrored ? BACKROW_FIRST : FRONTROW_FIRST
 
     return (
@@ -19,6 +20,7 @@ export default function Board({ units, source, mirrored = false, ...slotProps })
                         unit={units[index]}
                         index={index}
                         source={source}
+                        isSelected={selected?.source === source && selected.index === index}
                         {...slotProps}
                     />
                 ))}

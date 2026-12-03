@@ -21,10 +21,9 @@ export default function Battle(){
                     <BattleResult result={result} />
                 </Overlay>
             )}
-            <h1>Battle Page</h1>
 
-            <div className="character-container" ref={boardRef}>
-                <h2>Wave: {wave}</h2>
+            <div className="character-container battle-container" ref={boardRef}>
+                <h2 className="wave-label">Wave: {wave}</h2>
 
                 <Board units={teams.enemy} source="enemy" mirrored />
                 <Board units={teams.team} source="team" />

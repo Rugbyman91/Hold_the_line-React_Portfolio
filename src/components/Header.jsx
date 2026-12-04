@@ -1,23 +1,46 @@
+import { useState } from "react"
 import { NavLink, useLocation } from "react-router"
 import { useRunNavigation, handledBy } from "../hooks/useRunNavigation"
 import { useFullscreen } from "../hooks/useFullscreen"
 import { useGame } from "../game/GameContext"
 import { FINAL_WAVE } from "../game/constants"
+import Overlay from "./Overlay"
+import HowToPlay from "./HowToPlay"
+import Glossary from "./Glossary"
 import './Header.css'
 
 const pips = Array.from({ length: FINAL_WAVE }, (_, index) => index + 1)
+
+const ICONS = {
+    howToPlay: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17v.5",
+    glossary: "M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5zM12 6v13.5",
+}
+
+// A header button: icon + text on wide screens, only the icon on small ones
+function HeaderButton({ icon, label, onClick }) {
+    return (
+        <button className="forged header-button" onClick={onClick} aria-label={label} title={label}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d={ICONS[icon]} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="header-button-label">{label}</span>
+        </button>
+    )
+}
 
 export default function Header(){
     const { resetGame } = useRunNavigation()
     const fullscreen = useFullscreen()
     const { wave, wallet, enemyFaction } = useGame()
     const { pathname } = useLocation()
+    const [panel, setPanel] = useState(null) // "howToPlay" | "glossary" | null
 
     const inRun = pathname === "/organiser" || pathname === "/battle"
     const inShop = pathname === "/organiser"
+    const closePanel = () => setPanel(null)
 
     return(
-        <header>
+        <header className="app-header">
             <NavLink
                 to="/" className="game-title"
                 onClick={handledBy(resetGame)}>
@@ -42,6 +65,9 @@ export default function Header(){
             )}
 
             <div className="header-right">
+                <HeaderButton icon="howToPlay" label="How to play" onClick={() => setPanel("howToPlay")} />
+                <HeaderButton icon="glossary" label="Glossary" onClick={() => setPanel("glossary")} />
+
                 {inShop && (
                     <div className="wallet" aria-label={`${wallet} gold`}>
                         <span className="coin" aria-hidden="true" /> {wallet}
@@ -66,6 +92,17 @@ export default function Header(){
                     </button>
                 )}
             </div>
+
+            {panel === "howToPlay" && (
+                <Overlay onClose={closePanel}>
+                    <HowToPlay />
+                </Overlay>
+            )}
+            {panel === "glossary" && (
+                <Overlay onClose={closePanel}>
+                    <Glossary onClose={closePanel} />
+                </Overlay>
+            )}
         </header>
     )
 }

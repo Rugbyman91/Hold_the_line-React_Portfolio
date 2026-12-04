@@ -294,6 +294,7 @@
 .status-chip--taunt { background: #9c4a2a; color: #fdebd9; }
 .status-chip--flying { background: #e6eef8; color: #2b4669; }
 .status-chip--berserk { background: #c8381e; color: #ffe2c4; }
+.status-chip--revive { background: #3f5a2e; color: #e6f2d8; }
 
 .status-chip-count {
   position: absolute;

@@ -1,0 +1,209 @@
+import { useState } from "react"
+import { baseCharacters, evolutionCharacters, factions } from "../data/characters"
+import { factionStyles } from "../data/factionStyles"
+import { SKILLS, TOKENS, characterSkills } from "../game/skills/skills"
+import { STATUSES } from "../game/skills/statuses"
+import CharacterSlot from "./CharacterSlot"
+import CharacterDetail from "./CharacterDetail"
+import StatusChip from "./StatusChip"
+import Overlay from "./Overlay"
+import "./Glossary.css"
+
+const CHAPTERS = [
+    { key: "units", label: "Units" },
+    { key: "skills", label: "Skills" },
+]
+
+const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
+const ordinal = n => `${n}${n === 2 ? "nd" : n === 3 ? "rd" : "th"}`
+
+const TRIGGERS = {
+    battleStart: "Before battle",
+    onTurn: "Every turn",
+    onAttack: "On attack",
+    onHit: "When hit",
+    onKill: "On a kill",
+    allyDeath: "When an ally dies",
+    enemyDeath: "When an enemy dies",
+    anyDeath: "When any unit dies",
+}
+const EVERY = { onTurn: "turn", onAttack: "attack", anyDeath: "death", allyDeath: "ally death", enemyDeath: "enemy death" }
+
+function triggerLabel(skill) {
+    if (!skill.every) return TRIGGERS[skill.trigger]
+    const evo = skill.evo?.every
+    const base = `Every ${ordinal(skill.every)} ${EVERY[skill.trigger]}`
+    return evo ? `${base} (evolved: ${evo === 1 ? `every ${EVERY[skill.trigger]}` : `every ${ordinal(evo)}`})` : base
+}
+
+// Who has each skill: units (by name) and summoned tokens
+const usersOfSkill = {}
+for (const character of baseCharacters) {
+    for (const id of [].concat(characterSkills[character.id] ?? [])) {
+        (usersOfSkill[id] ??= []).push(`${character.name} (${character.race})`)
+    }
+}
+for (const token of Object.values(TOKENS)) {
+    for (const id of token.skills ?? []) (usersOfSkill[id] ??= []).push(`${token.name} (summoned)`)
+}
+
+// Which skill summons each token
+const summonedBy = {}
+for (const skill of Object.values(SKILLS)) {
+    for (const action of skill.actions) {
+        if (action.effect === "summon") (summonedBy[action.token] ??= []).push(skill.name)
+    }
+}
+
+const sortedSkills = Object.entries(SKILLS).sort(([, a], [, b]) => a.name.localeCompare(b.name))
+const evolvedOf = Object.fromEntries(evolutionCharacters.map(c => [c.id, c]))
+
+// The glossary: every unit (base + evolved, tap for details) and every skill, status and token.
+export default function Glossary({ onClose }) {
+    const [chapter, setChapter] = useState("units")
+    const [detailUnit, setDetailUnit] = useState(null)
+
+    return (
+        <div className="glossary" role="dialog" aria-label="Glossary" onClick={event => event.stopPropagation()}>
+            <header className="glossary-header">
+                <h1>Glossary</h1>
+                <div className="glossary-tabs" role="tablist">
+                    {CHAPTERS.map(({ key, label }) => (
+                        <button
+                            key={key}
+                            role="tab"
+                            aria-selected={chapter === key}
+                            className={`glossary-tab ${chapter === key ? "is-active" : ""}`}
+                            onClick={() => setChapter(key)}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+                <button className="forged forged--chip glossary-close" aria-label="Close the glossary" onClick={onClose}>×</button>
+            </header>
+
+            <div className="glossary-body">
+                {chapter === "units" ? <UnitsChapter onSelect={setDetailUnit} /> : <SkillsChapter />}
+            </div>
+
+            {/* Inside .glossary, so clicks on it never reach (and close) the glossary's own overlay */}
+            {detailUnit && (
+                <Overlay onClose={() => setDetailUnit(null)}>
+                    <CharacterDetail unit={detailUnit} />
+                </Overlay>
+            )}
+        </div>
+    )
+}
+
+function FactionIcon({ faction }) {
+    const style = factionStyles[faction]
+    return (
+        <span
+            className="glossary-faction-icon"
+            aria-hidden="true"
+            style={{ background: style.accent, maskImage: `url("${style.icon}")`, WebkitMaskImage: `url("${style.icon}")` }}
+        />
+    )
+}
+
+function UnitsChapter({ onSelect }) {
+    return (
+        <>
+            <p className="glossary-intro">Every unit and its evolved form. Tap a card to see it up close.</p>
+            {factions.map(faction => {
+                const style = factionStyles[faction]
+                return (
+                    <section key={faction} className="glossary-faction">
+                        <h2
+                            className="glossary-faction-title"
+                            style={{ "--cloth-top": style.cloth[0], "--cloth-bottom": style.cloth[1] }}
+                        >
+                            <FactionIcon faction={faction} />
+                            {faction}
+                        </h2>
+                        <div className="glossary-units">
+                            {baseCharacters.filter(c => c.race === faction).map(character => (
+                                <div key={character.id} className="glossary-pair">
+                                    <span className="glossary-pair-class">{capitalize(character.class)}</span>
+                                    <div className="glossary-pair-cards">
+                                        {[character, evolvedOf[character.id]].map(unit => (
+                                            <button
+                                                key={unit.name}
+                                                className="glossary-card"
+                                                aria-label={`${unit.name}: show details`}
+                                                onClick={() => onSelect(unit)}
+                                            >
+                                                <CharacterSlot unit={unit} index={0} source="glossary" />
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )
+            })}
+        </>
+    )
+}
+
+function SkillsChapter() {
+    return (
+        <>
+            <section className="glossary-section">
+                <h2 className="ribbon">Skills</h2>
+                <div className="glossary-skills">
+                    {sortedSkills.map(([id, skill]) => (
+                        <article key={id} className="glossary-skill">
+                            <header>
+                                <h3>{skill.name}</h3>
+                                <span className="glossary-trigger">{triggerLabel(skill)}</span>
+                            </header>
+                            <p>{skill.description}</p>
+                            {skill.evoDescription && skill.evoDescription !== skill.description && (
+                                <p className="glossary-evo"><strong>Evolved:</strong> {skill.evoDescription}</p>
+                            )}
+                            <p className="glossary-users">
+                                {usersOfSkill[id] ? usersOfSkill[id].join(" · ") : "No unit has this skill yet."}
+                            </p>
+                        </article>
+                    ))}
+                </div>
+            </section>
+
+            <section className="glossary-section">
+                <h2 className="ribbon">Statuses</h2>
+                <div className="glossary-statuses">
+                    {STATUSES.map(status => (
+                        <div key={status.key} className="glossary-status">
+                            <StatusChip status={status} />
+                            <div>
+                                <h3>{status.label}</h3>
+                                <p>{status.description}</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            <section className="glossary-section">
+                <h2 className="ribbon">Summoned units</h2>
+                <div className="glossary-tokens">
+                    {Object.entries(TOKENS).map(([id, token]) => (
+                        <div key={id} className="glossary-token">
+                            <h3>{token.name}</h3>
+                            <p className="glossary-token-stats">
+                                <span className="detail-hp">{token.hp} hp</span> · <span className="detail-strength">{token.strength} str</span> · {token.row}line
+                            </p>
+                            <p>{token.race ? `Always ${token.race}.` : "Takes the race of its summoner."}
+                                {token.skills ? ` Skill: ${token.skills.map(s => SKILLS[s].name).join(", ")}.` : ""}</p>
+                            <p className="glossary-users">Summoned by {summonedBy[id]?.join(", ")}</p>
+                        </div>
+                    ))}
+                </div>
+            </section>
+        </>
+    )
+}

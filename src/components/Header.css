@@ -2,12 +2,13 @@
    HEADER
 ========================= */
 
-header {
+.app-header {
   height: var(--header-h);
   flex-shrink: 0;
 
+  /* title | wave progress (takes the space that's left, centred in it) | buttons */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
   padding: 0 clamp(12px, 3vw, 32px);
@@ -34,6 +35,8 @@ header {
 /* Wave X of 20 + one pip per wave */
 .wave-progress {
   grid-column: 2;
+  justify-self: center;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -74,6 +77,31 @@ header {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+
+/* How to play / Glossary: icon + text, only the icon when space is short */
+.header-button {
+  --forged-h: clamp(30px, 6.4vh, 44px);
+  gap: 8px;
+  padding: 0 1.1em;
+  font-size: clamp(11px, 2vh, 14px);
+  letter-spacing: 0.1em;
+}
+
+.header-button svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 1100px) {
+  .header-button {
+    width: var(--forged-h);
+    padding: 0;
+    --forged-shape: polygon(10% 0%, 90% 5%, 100% 18%, 95% 86%, 84% 100%, 14% 95%, 0% 84%, 5% 12%);
+  }
+
+  .header-button-label {
+    display: none;
+  }
 }
 
 .wallet {

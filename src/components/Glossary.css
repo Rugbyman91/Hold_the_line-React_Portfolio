@@ -1,0 +1,270 @@
+/* =========================
+   GLOSSARY (parchment book with two chapters)
+========================= */
+
+.glossary {
+  /* card size for the unit chapter */
+  --slot-h: clamp(70px, 15vh, 104px);
+  --slot-w: calc(var(--slot-h) * 0.8);
+  --card-font: clamp(8px, calc(var(--slot-h) * 0.11), 12px);
+
+  display: flex;
+  flex-direction: column;
+
+  width: min(1100px, 94vw);
+  height: calc(100vh - 32px);
+  height: calc(100dvh - 32px);
+  margin: 16px 0;
+
+  color: var(--c-ink);
+  background: linear-gradient(180deg, #ecdfc2, #dcc79c);
+  border: 2px solid #8a6a46;
+  border-radius: 30px 18px 34px 20px / 20px 32px 18px 28px;
+  box-shadow: 0 10px 0 #0f0a06, 0 20px 40px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.glossary-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2vw, 24px);
+  padding: clamp(8px, 2vh, 16px) clamp(14px, 3vw, 30px);
+  border-bottom: 2px solid rgba(58, 42, 29, 0.25);
+}
+
+.glossary-header h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 4vh, 28px);
+  letter-spacing: 0.08em;
+}
+
+.glossary-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.glossary-tab {
+  padding: 0.4em 1.6em;
+  border: none;
+  cursor: pointer;
+
+  font: 700 clamp(11px, 2.2vh, 14px) var(--font-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+
+  color: #f1e2c4;
+  background: #6e5034;
+  clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%);
+}
+
+.glossary-tab.is-active {
+  color: #1a1206;
+  background: var(--c-gold);
+}
+
+.glossary-tab:focus-visible {
+  outline: 2px solid var(--c-ink);
+  outline-offset: 2px;
+}
+
+.glossary-close {
+  --forged-h: clamp(30px, 6vh, 40px);
+  margin-left: auto;
+  font-family: var(--font-body);
+  font-size: 20px;
+}
+
+.glossary-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(10px, 2.4vh, 20px) clamp(14px, 3vw, 30px) 30px;
+}
+
+.glossary-intro {
+  margin: 0 0 12px;
+  color: #5a4430;
+}
+
+/* =========================
+   UNITS CHAPTER
+========================= */
+
+.glossary-faction {
+  margin-bottom: clamp(14px, 3vh, 26px);
+}
+
+.glossary-faction-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 0.3em 1.6em 0.3em 0.8em;
+
+  font-family: var(--font-display);
+  font-size: clamp(14px, 2.8vh, 18px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+
+  background: linear-gradient(180deg, var(--cloth-top), var(--cloth-bottom));
+  clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%);
+}
+
+.glossary-faction-icon {
+  width: 1.6em;
+  height: 1.6em;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
+
+.glossary-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(10px, 2vw, 18px);
+}
+
+.glossary-pair {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 10px;
+  background: rgba(58, 42, 29, 0.1);
+  border-radius: 12px 8px 13px 9px;
+}
+
+.glossary-pair-class {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #5a4430;
+}
+
+.glossary-pair-cards {
+  display: flex;
+  gap: 8px;
+}
+
+.glossary-card {
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+
+.glossary-card:hover {
+  transform: translateY(-3px);
+}
+
+.glossary-card:focus-visible {
+  outline: 3px solid var(--c-ink);
+  outline-offset: 3px;
+}
+
+/* =========================
+   SKILLS CHAPTER
+========================= */
+
+.glossary-section {
+  margin-bottom: clamp(16px, 3vh, 28px);
+}
+
+.glossary-section > .ribbon {
+  margin: 0 0 12px;
+  font-size: clamp(12px, 2.4vh, 15px);
+  --ribbon-bg: #6e5034;
+  --ribbon-fg: #f1e2c4;
+}
+
+.glossary-skills,
+.glossary-tokens {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.glossary-skill,
+.glossary-token {
+  padding: 10px 14px;
+  background: rgba(255, 250, 235, 0.55);
+  border: 1px solid rgba(138, 106, 70, 0.45);
+  border-radius: 14px 9px 15px 8px;
+}
+
+.glossary-skill header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.glossary-skill h3,
+.glossary-token h3,
+.glossary-status h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: #7a3f12;
+}
+
+.glossary-trigger {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: right;
+  color: #6b5640;
+}
+
+.glossary-skill p,
+.glossary-token p,
+.glossary-status p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.glossary-evo {
+  color: #5a4430;
+}
+
+.glossary-evo strong {
+  color: #8a5d17;
+}
+
+.glossary-users {
+  color: #6b5640;
+  font-style: italic;
+}
+
+.glossary-statuses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.glossary-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* Status markers are sized by the card (--slot-h) elsewhere; here they get a fixed size */
+.glossary-status .status-chip {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.glossary-token-stats .detail-hp { color: #b3261e; font-weight: 700; }
+.glossary-token-stats .detail-strength { color: #2f63a8; font-weight: 700; }

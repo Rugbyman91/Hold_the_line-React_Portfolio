@@ -1,5 +1,7 @@
 import StatBadge from './StatBadge'
+import StatusChip from './StatusChip'
 import { factionStyles } from '../data/factionStyles'
+import { STATUSES, STACKING_STATUSES } from '../game/skills/statuses'
 import './CharacterSlot.css'
 
 // Summoned tokens have no art yet: their faction's icon on the faction's colours
@@ -27,28 +29,18 @@ function TokenArt({ race, name }) {
 }
 
 // Battle statuses as small markers on the card (only set during a battle)
-const STATUS_MARKERS = [
-    { key: "shield", label: "Shield", path: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" },
-    { key: "poison", label: "Poison", path: "M12 3c3 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-6.5 6-11z" },
-    { key: "stun", label: "Stunned", path: "M12 2l2.6 6.6L21 9.3l-5 4.4 1.6 6.8L12 17l-5.6 3.5L8 13.7 3 9.3l6.4-.7z" },
-    { key: "taunt", label: "Taunt", path: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" },
-    { key: "flying", label: "Flying", path: "M3 14c4-1 7-4 9-9 1 4 4 7 9 8-4 2-7 3-9 7-2-3-5-5-9-6z" },
-    { key: "berserk", label: "Berserk", path: "M13 2L4 14h7l-1 8 9-12h-7z" },
-]
-
 function StatusChips({ status }) {
-    const active = STATUS_MARKERS.filter(marker => status[marker.key] > 0)
+    const active = STATUSES.filter(marker => status[marker.key] > 0)
     if (!active.length) return null
 
     return (
         <div className="card-statuses">
             {active.map(marker => (
-                <span key={marker.key} className={`status-chip status-chip--${marker.key}`} title={marker.label}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d={marker.path} /></svg>
-                    {["shield", "poison", "berserk"].includes(marker.key) && status[marker.key] > 1 && (
-                        <span className="status-chip-count">{status[marker.key]}</span>
-                    )}
-                </span>
+                <StatusChip
+                    key={marker.key}
+                    status={marker}
+                    count={STACKING_STATUSES.includes(marker.key) ? status[marker.key] : 0}
+                />
             ))}
         </div>
     )

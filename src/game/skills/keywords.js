@@ -3,11 +3,16 @@ import { TOKENS, SKILLS } from "./skills"
 
 // Terms in skill texts that deserve an explanation. They are highlighted in the text,
 // and the detail screen explains each term that appears in a unit's skill.
-// pattern: matches the word in its forms (shield/shields, stun/stuns/stunned, ...)
+// pattern: matches the word in its forms (shield/shields, burn/burns/burned, ...)
 
 const statusTerm = (key, pattern) => {
     const status = STATUSES.find(s => s.key === key)
     return { key, label: status.label, tone: "status", pattern, description: status.description }
+}
+
+const KIND_TEXT = {
+    minion: "Minion: attacks; strength equals its health",
+    token: "Token: never attacks and doesn't count as a fighter",
 }
 
 const tokenTerm = (id, token) => ({
@@ -16,16 +21,19 @@ const tokenTerm = (id, token) => ({
     tone: "token",
     // plural first, otherwise "Golem" would match before "Golems" gets a chance
     pattern: new RegExp(`\\b(?:${token.plural ?? `${token.name}s`}|${token.name})\\b`),
-    description: `Summoned unit: ${token.hp} health, ${token.strength} strength, takes a place in the ${token.row}line. ` +
+    description: `${KIND_TEXT[token.kind]}. ${token.value} health (${token.value * 2} when evolved). ` +
         `${token.race ? `Always ${token.race}.` : "Takes the race of its summoner."}` +
         `${token.skills ? ` Skill: ${token.skills.map(id => SKILLS[id].name).join(", ")}.` : ""}`,
 })
 
 export const KEYWORDS = [
     statusTerm("shield", /\bshields?\b/i),
-    statusTerm("poison", /\bpoison(?:s|ed)?\b/i),
-    statusTerm("stun", /\bstun(?:s|ned)?\b/i),
     statusTerm("taunt", /\btaunts?\b/i),
+    statusTerm("thorns", /\bthorns\b/i),
+    statusTerm("poison", /\bpoison(?:s|ed)?\b/i),
+    statusTerm("burn", /\bburn(?:s|ed)?\b/i),
+    statusTerm("weaken", /\bweaken(?:s|ed)?\b/i),
+    statusTerm("daze", /\bdaze(?:s|d)?\b/i),
     {
         key: "frontline",
         label: "Frontline",
@@ -39,6 +47,20 @@ export const KEYWORDS = [
         tone: "row",
         pattern: /\bbackline\b/i,
         description: "The bottom row of an army. It is protected until the whole frontline has fallen.",
+    },
+    {
+        key: "minion",
+        label: "Minion",
+        tone: "token",
+        pattern: /\bminions?\b/i,
+        description: "A summoned unit that attacks. It has one stat: its strength equals its health. Its death sets off nothing.",
+    },
+    {
+        key: "summoned-token",
+        label: "Token",
+        tone: "token",
+        pattern: /\btokens?\b/i,
+        description: "A summoned unit that never attacks and doesn't count as a fighter: a side with only tokens left loses. Its death sets off nothing.",
     },
     ...Object.entries(TOKENS).map(([id, token]) => tokenTerm(id, token)),
 ]

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { useGame } from "../game/GameContext"
-import { getWave } from "../data/waves"
+import { getWave, waveReward } from "../data/waves"
 import { createEnemyTeam, runBattle } from "../game/battle"
 import { FINAL_WAVE } from "../game/constants"
 import { playEvent } from "./battleAnimations"
@@ -19,7 +19,7 @@ export function useBattle(boardRef) {
         const currentWave = getWave(wave, enemyFaction)
         return {
             wave,
-            reward: currentWave.gold,
+            reward: waveReward(wave), // the next wave's gold
             teams: { team, enemy: createEnemyTeam(currentWave) },
         }
     })

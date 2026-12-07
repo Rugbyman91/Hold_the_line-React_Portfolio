@@ -15,7 +15,7 @@ describe("getTier", () => {
         [3, 2], [5, 2],
         [6, 3], [8, 3],
         [9, 4], [10, 4],
-        [11, 5], [20, 5],
+        [11, 4], [20, 4],
     ])("wave %i -> tier %i", (wave, tier) => {
         expect(getTier(wave)).toBe(tier)
     })

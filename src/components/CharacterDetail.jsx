@@ -47,14 +47,14 @@ export default function CharacterDetail({ unit, inBattle = false }) {
             </div>
 
             <div className="detail-info">
-                <span className="ribbon">{capitalize(unit.race)} · {token ? "Summoned" : capitalize(unit.class)}</span>
+                <span className="ribbon">{capitalize(unit.race)} · {token ? `Summoned ${token.kind}` : capitalize(unit.class)}</span>
 
                 <dl className="detail-stats panel-wood">
                     <div>
                         <dt>Health</dt>
                         <dd className="detail-hp">{unit.hp}{hurt && <span className="detail-max"> / {unit.maxHp}</span>}</dd>
                     </div>
-                    <div><dt>Strength</dt><dd className="detail-strength">{unit.strength}</dd></div>
+                    {unit.strength !== null && <div><dt>Strength</dt><dd className="detail-strength">{unit.strength}</dd></div>}
                     {!inBattle && <div><dt>Sells for</dt><dd className="detail-gold">{unit.sellValue} gold</dd></div>}
                 </dl>
 

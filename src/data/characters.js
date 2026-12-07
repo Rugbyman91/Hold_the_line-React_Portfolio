@@ -1,28 +1,24 @@
 import * as gameData from "./characterData";
 
-// Class stats before the race multipliers. An evolved unit gets its class's fixed
-// evoFactor on both hp and strength: evoHp = round(hp × evoFactor), same for strength.
-function classStatsFor(classData, evolved) {
-  if (!evolved) return { hp: classData.hp, strength: classData.strength };
-  return {
-    hp: Math.round(classData.hp * classData.evoFactor),
-    strength: Math.round(classData.strength * classData.evoFactor),
-  };
-}
-
 // Builds every base and evolved character from the data (exported so the roster can
 // also be built from another configuration, e.g. for balance testing).
+//   hp       = round(class hp × race hpMult × √tier multiplier), the same for strength
+//   evolved  = round(base stat × the class's evoFactor)
 export function buildRoster(data = gameData) {
-  const { baseSellValue, evoSellValue, basePrice, classStats, raceModifiers, characterDefinitions } = data;
+  const { baseSellValue, evoSellValue, basePrice, classStats, raceModifiers, tierMultipliers, characterDefinitions } = data;
 
   function generatedStats(className, race, evolved) {
     const classData = classStats[className];
     const raceData = raceModifiers[race];
-    const base = classStatsFor(classData, evolved);
+    const tuning = Math.sqrt(tierMultipliers?.[race]?.[classData.tier] ?? 1);
+
+    const hp = Math.round(classData.hp * raceData.hpMult * tuning);
+    const strength = Math.round(classData.strength * raceData.strMult * tuning);
+    const factor = evolved ? classData.evoFactor : 1;
 
     return {
-      hp: Math.round(base.hp * raceData.hpMult),
-      strength: Math.round(base.strength * raceData.strMult),
+      hp: Math.round(hp * factor),
+      strength: Math.round(strength * factor),
       price: evolved ? undefined : basePrice[classData.tier] + raceData.priceMod,
       tier: classData.tier,
     };

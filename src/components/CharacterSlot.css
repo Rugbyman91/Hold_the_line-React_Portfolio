@@ -234,6 +234,7 @@
 
 .float-text--damage { color: #ffd9c9; text-shadow: 0 2px 0 #5c1610, 0 0 8px rgba(0, 0, 0, 0.7); }
 .float-text--poison { color: #d7a6ff; }
+.float-text--burn { color: #ffb070; }
 .float-text--heal { color: #9be38a; }
 .float-text--block { color: #cfe0f2; font-size: clamp(10px, calc(var(--slot-h) * 0.14), 15px); }
 .float-text--buff { color: #ffd36b; font-size: clamp(10px, calc(var(--slot-h) * 0.15), 16px); }
@@ -289,12 +290,12 @@
 }
 
 .status-chip--shield { background: #4f7590; color: #e6eef8; }
-.status-chip--poison { background: #6b3a8f; color: #e6d0ff; }
-.status-chip--stun { background: #d9a441; color: #1a1206; }
 .status-chip--taunt { background: #9c4a2a; color: #fdebd9; }
-.status-chip--flying { background: #e6eef8; color: #2b4669; }
-.status-chip--berserk { background: #c8381e; color: #ffe2c4; }
-.status-chip--revive { background: #3f5a2e; color: #e6f2d8; }
+.status-chip--thorns { background: #3f5a2e; color: #e6f2d8; }
+.status-chip--poison { background: #6b3a8f; color: #e6d0ff; }
+.status-chip--burn { background: #c8501e; color: #ffe2c4; }
+.status-chip--weaken { background: #5c5148; color: #efe6da; }
+.status-chip--daze { background: #3c6e8f; color: #dff1ff; }
 
 .status-chip-count {
   position: absolute;

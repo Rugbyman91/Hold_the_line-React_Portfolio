@@ -5,12 +5,12 @@ export function getRerollCost(shop) {
     return shop.freeRerollUsed ? REROLL_COST : 0
 }
 
+// Shop tiers: T1 from wave 1, T2 from wave 3, T3 from wave 6, T4 from wave 9
 export function getTier(wave) {
     if (wave <= 2) return 1
     if (wave <= 5) return 2
     if (wave <= 8) return 3
-    if (wave <= 10) return 4
-    return 5
+    return 4
 }
 
 export function createEmptyTeam() {

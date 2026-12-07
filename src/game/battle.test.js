@@ -126,14 +126,22 @@ describe("createBattle / battleSnapshot", () => {
     })
 
     it("gives real characters their skills", () => {
-        // Human knight (id 1): Shield Wall shields itself and the ally next to it
+        // Orc knight (id 9, Brute): War Shout gives the allies left and right of it 3 strength
         const battle = createBattle({
-            team: teamWith({ 0: getCharacterById(1), 1: unit(10, 1) }),
+            team: teamWith({ 0: unit(10, 1), 1: getCharacterById(9), 2: unit(10, 1) }),
             enemy: teamWith({ 0: unit(5, 1) }),
         })
         const events = startBattle(battle)
 
-        expect(events.filter(e => e.type === "status" && e.status === "shield").map(e => e.unit.index)).toEqual([0, 1])
+        expect(events.filter(e => e.type === "buff").map(e => [e.unit.index, e.amount])).toEqual([[0, 3], [2, 3]])
+    })
+
+    it("switches every skill off on request (balance simulation)", () => {
+        const battle = createBattle({
+            team: teamWith({ 0: unit(10, 1), 1: getCharacterById(9), 2: unit(10, 1) }),
+            enemy: teamWith({ 0: unit(5, 1) }),
+        }, { skills: false })
+        expect(startBattle(battle)).toEqual([])
     })
 
     it("a turn of a team without units does nothing", () => {

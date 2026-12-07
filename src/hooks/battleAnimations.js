@@ -58,12 +58,12 @@ async function flash(position, className, boardRef, speedRef) {
 
 const STATUS_TEXT = {
     shield: value => (value > 1 ? `Shield ×${value}` : "Shield"),
-    poison: value => (value > 0 ? `Poison ${value}` : "Cured"),
-    stun: () => "Stunned",
     taunt: () => "Taunt",
-    flying: () => "Flying",
-    revive: () => "Undying",
-    berserk: value => (value > 1 ? `Berserk ×${value}` : "Berserk"),
+    thorns: value => `Thorns ${value}`,
+    poison: value => `Poison ${value}`,
+    burn: value => `Burn ${value}`,
+    weaken: value => `Weaken ${value}`,
+    daze: value => (value > 0 ? `Daze ${value}` : "Clear-headed"),
 }
 
 // Plays back one event of the battle engine (see src/game/skills/skillEngine.js)
@@ -75,11 +75,13 @@ export async function playEvent(event, boardRef, speedRef) {
         case "attack":
             return animateAttack(event.unit, event.target, boardRef, speedRef)
         case "damage":
+            // poison and burn ticks get their own colour; everything else is a plain hit
+            if (event.kind === "poison" || event.kind === "burn") {
+                show(`−${event.amount}`, event.kind)
+                return flash(event.unit, "poisoned", boardRef, speedRef)
+            }
             show(`−${event.amount}`, "damage")
             return flash(event.unit, "hit", boardRef, speedRef)
-        case "poison":
-            show(`−${event.amount}`, "poison")
-            return flash(event.unit, "poisoned", boardRef, speedRef)
         case "block":
             show("Blocked", "block")
             return gap()
@@ -92,17 +94,11 @@ export async function playEvent(event, boardRef, speedRef) {
         case "status":
             show(STATUS_TEXT[event.status]?.(event.value) ?? event.status, "status")
             return gap()
-        case "stunned":
-            show("Stunned", "status")
-            return gap()
         case "skill":
             show(event.name, "skill")
             return gap()
-        case "revive":
-            show("Rises again!", "heal")
-            return gap()
         default:
-            // death, summon, move: the board update after the turn shows these
+            // death, summon: the board update after the turn shows these
             return undefined
     }
 }

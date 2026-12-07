@@ -4,10 +4,12 @@ import { SKILLS } from "./skills"
 
 describe("splitKeywords", () => {
     it("marks keywords in their different forms", () => {
-        const parts = splitKeywords("Every 2nd attack stuns the target, and shields stop poisoned hits.")
+        const parts = splitKeywords("Attacks Burn and Daze the target, shields stop Weakened and poisoned hits.")
         expect(parts.filter(p => p.keyword).map(p => [p.text, p.keyword.key])).toEqual([
-            ["stuns", "stun"],
+            ["Burn", "burn"],
+            ["Daze", "daze"],
             ["shields", "shield"],
+            ["Weakened", "weaken"],
             ["poisoned", "poison"],
         ])
     })
@@ -36,7 +38,12 @@ describe("splitKeywords", () => {
     })
 
     it("finds the terms that matter in the real skill texts", () => {
-        expect(keywordsIn(SKILLS.plague.description).map(k => k.key)).toContain("poison")
-        expect(keywordsIn(SKILLS.summonGolem.description).map(k => k.key)).toContain("token-golem")
+        expect(keywordsIn(SKILLS.plagueBolt.description).map(k => k.key)).toContain("poison")
+        expect(keywordsIn(SKILLS.stoneGolem.description).map(k => k.key)).toEqual(["token-golem", "summoned-token"])
+        expect(keywordsIn(SKILLS.briarSkin.description).map(k => k.key)).toEqual(["thorns"])
+    })
+
+    it("does not mistake a Thornling for thorns", () => {
+        expect(keywordsIn("a Thornling grows").map(k => k.key)).toEqual(["token-thornling"])
     })
 })

@@ -16,26 +16,21 @@ const CHAPTERS = [
 ]
 
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
-const ordinal = n => `${n}${n === 2 ? "nd" : n === 3 ? "rd" : "th"}`
-
 const TRIGGERS = {
     battleStart: "Before battle",
     onTurn: "Every turn",
     onAttack: "On attack",
     onHit: "When hit",
     onKill: "On a kill",
-    allyDeath: "When an ally dies",
-    enemyDeath: "When an enemy dies",
-    anyDeath: "When any unit dies",
+    firstAllyDeath: "First ally falls",
+    allyDeath: "When allies fall",
+    ownDeath: "When it falls",
+    belowHalf: "Below 50% health",
+    quarterHpLost: "Per 25% health lost",
+    attackModifier: "Attack bonus",
 }
-const EVERY = { onTurn: "turn", onAttack: "attack", anyDeath: "death", allyDeath: "ally death", enemyDeath: "enemy death" }
 
-function triggerLabel(skill) {
-    if (!skill.every) return TRIGGERS[skill.trigger]
-    const evo = skill.evo?.every
-    const base = `Every ${ordinal(skill.every)} ${EVERY[skill.trigger]}`
-    return evo ? `${base} (evolved: ${evo === 1 ? `every ${EVERY[skill.trigger]}` : `every ${ordinal(evo)}`})` : base
-}
+const triggerLabel = skill => TRIGGERS[skill.trigger]
 
 // Who has each skill: units (by name) and summoned tokens
 const usersOfSkill = {}
@@ -51,7 +46,7 @@ for (const token of Object.values(TOKENS)) {
 // Which skills summon each token
 const summonedBy = {}
 for (const [id, skill] of Object.entries(SKILLS)) {
-    for (const action of skill.actions) {
+    for (const action of skill.actions ?? []) {
         if (action.effect === "summon") (summonedBy[action.token] ??= []).push(id)
     }
 }
@@ -246,7 +241,9 @@ function SkillsChapter() {
                         <div key={id} className="glossary-token">
                             <h3>{token.name}</h3>
                             <p className="glossary-token-stats">
-                                <span className="detail-hp">{token.hp} hp</span> · <span className="detail-strength">{token.strength} str</span> · {token.row}line
+                                {capitalize(token.kind)} · <span className="detail-hp">{token.value} hp</span>
+                                {token.kind === "minion" && <> = <span className="detail-strength">str</span></>}
+                                {" "}(evolved {token.value * 2})
                             </p>
                             <p>{token.race ? `Always ${token.race}.` : "Takes the race of its summoner."}
                                 {token.skills ? ` Skill: ${token.skills.map(s => SKILLS[s].name).join(", ")}.` : ""}</p>

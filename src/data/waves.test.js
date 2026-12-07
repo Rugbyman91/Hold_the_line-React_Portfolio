@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
-import { getWave, waveBlueprints } from "./waves"
+import { getWave, waveBlueprints, waveReward } from "./waves"
 import { factions, getCharacterById } from "./characters"
-import { FINAL_WAVE, ROW_SIZE } from "../game/constants"
+import { FINAL_WAVE, ROW_SIZE, STARTING_GOLD } from "../game/constants"
 
 describe("getWave", () => {
     it("builds wave 1", () => {
@@ -43,5 +43,18 @@ describe("getWave", () => {
                 expect(character).toMatchObject({ race: faction, class: expectedClasses[i] })
             })
         })
+    })
+})
+
+describe("gold", () => {
+    it("starts with the gold of wave 1 and adds up to 212 by wave 20", () => {
+        expect(STARTING_GOLD).toBe(waveBlueprints[0].gold)
+        expect(waveBlueprints.reduce((sum, wave) => sum + wave.gold, 0)).toBe(212)
+    })
+
+    it("pays out the next wave's gold for a win, nothing after the last wave", () => {
+        expect(waveReward(1)).toBe(waveBlueprints[1].gold)
+        expect(waveReward(19)).toBe(17)
+        expect(waveReward(FINAL_WAVE)).toBe(0)
     })
 })

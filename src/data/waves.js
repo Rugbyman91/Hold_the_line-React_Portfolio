@@ -14,6 +14,8 @@ function getCharacterId(faction, className) {
   return character.id;
 }
 
+// gold = what the player receives at the start of that wave (wave 1 = starting gold).
+// Winning wave w pays out the gold of wave w + 1. Total by wave 20: 212.
 export const waveBlueprints = [
   {
     id: 1,
@@ -33,7 +35,7 @@ export const waveBlueprints = [
   },
   {
     id: 3,
-    gold: 4,
+    gold: 6,
     front: ["knight", "knight"],
     back: ["archer"],
     evolvedFront: 0,
@@ -41,7 +43,7 @@ export const waveBlueprints = [
   },
   {
     id: 4,
-    gold: 5,
+    gold: 6,
     front: ["knight", "knight"],
     back: ["archer", "mage"],
     evolvedFront: 0,
@@ -49,7 +51,7 @@ export const waveBlueprints = [
   },
   {
     id: 5,
-    gold: 5,
+    gold: 7,
     front: ["knight"],
     back: ["archer", "mage"],
     evolvedFront: 1,
@@ -57,7 +59,7 @@ export const waveBlueprints = [
   },
   {
     id: 6,
-    gold: 6,
+    gold: 8,
     front: ["knight", "knight", "rogue"],
     back: ["archer", "mage", "cleric"],
     evolvedFront: 0,
@@ -65,7 +67,7 @@ export const waveBlueprints = [
   },
   {
     id: 7,
-    gold: 6,
+    gold: 8,
     front: ["knight", "knight", "rogue"],
     back: ["archer", "mage", "cleric"],
     evolvedFront: 1,
@@ -73,7 +75,7 @@ export const waveBlueprints = [
   },
   {
     id: 8,
-    gold: 7,
+    gold: 9,
     front: ["knight", "knight", "rogue"],
     back: ["archer", "mage", "cleric", "mage"],
     evolvedFront: 1,
@@ -81,7 +83,7 @@ export const waveBlueprints = [
   },
   {
     id: 9,
-    gold: 7,
+    gold: 10,
     front: ["knight", "rogue"],
     back: ["archer", "mage", "cleric", "mage"],
     evolvedFront: 1,
@@ -89,7 +91,7 @@ export const waveBlueprints = [
   },
   {
     id: 10,
-    gold: 9,
+    gold: 10,
     front: ["knight", "rogue", "paladin"],
     back: ["archer", "mage", "cleric", "mage"],
     evolvedFront: 1,
@@ -97,7 +99,7 @@ export const waveBlueprints = [
   },
   {
     id: 11,
-    gold: 9,
+    gold: 11,
     front: ["knight", "rogue", "paladin"],
     back: ["archer", "mage", "cleric", "summoner"],
     evolvedFront: 1,
@@ -105,7 +107,7 @@ export const waveBlueprints = [
   },
   {
     id: 12,
-    gold: 9,
+    gold: 12,
     front: ["rogue", "monk", "paladin"],
     back: ["archer", "mage", "cleric", "summoner"],
     evolvedFront: 1,
@@ -113,7 +115,7 @@ export const waveBlueprints = [
   },
   {
     id: 13,
-    gold: 10,
+    gold: 12,
     front: ["rogue", "monk", "paladin", "paladin"],
     back: ["archer", "cleric", "summoner"],
     evolvedFront: 2,
@@ -121,7 +123,7 @@ export const waveBlueprints = [
   },
   {
     id: 14,
-    gold: 10,
+    gold: 13,
     front: ["monk", "paladin", "paladin"],
     back: ["archer", "cleric", "summoner", "summoner"],
     evolvedFront: 1,
@@ -129,7 +131,7 @@ export const waveBlueprints = [
   },
   {
     id: 15,
-    gold: 11,
+    gold: 14,
     front: ["monk", "monk", "paladin", "paladin"],
     back: ["cleric", "summoner", "summoner"],
     evolvedFront: 2,
@@ -137,7 +139,7 @@ export const waveBlueprints = [
   },
   {
     id: 16,
-    gold: 11,
+    gold: 14,
     front: ["monk", "monk", "paladin", "paladin"],
     back: ["cleric", "summoner", "summoner", "summoner"],
     evolvedFront: 2,
@@ -145,7 +147,7 @@ export const waveBlueprints = [
   },
   {
     id: 17,
-    gold: 14,
+    gold: 15,
     front: ["monk", "monk", "paladin", "paladin"],
     back: ["cleric", "summoner", "summoner", "summoner"],
     evolvedFront: 1,
@@ -153,7 +155,7 @@ export const waveBlueprints = [
   },
   {
     id: 18,
-    gold: 12,
+    gold: 16,
     front: ["monk", "paladin", "monk", "paladin"],
     back: ["cleric", "summoner", "mage", "summoner"],
     evolvedFront: 2,
@@ -161,7 +163,7 @@ export const waveBlueprints = [
   },
   {
     id: 19,
-    gold: 14,
+    gold: 16,
     front: ["monk", "paladin", "monk", "paladin"],
     back: ["cleric", "summoner", "mage", "summoner"],
     evolvedFront: 2,
@@ -169,13 +171,18 @@ export const waveBlueprints = [
   },
   {
     id: 20,
-    gold: 100,
+    gold: 17,
     front: ["paladin", "monk", "paladin", "monk"],
     back: ["cleric", "summoner", "mage", "summoner"],
     evolvedFront: 3,
     evolvedBack: 2,
   },
 ];
+
+// The gold for winning a wave: the gold of the next wave (0 after the last one)
+export function waveReward(waveId) {
+  return waveBlueprints.find((wave) => wave.id === waveId + 1)?.gold ?? 0;
+}
 
 export function getWave(waveId, faction) {
   const blueprint = waveBlueprints.find((wave) => wave.id === waveId);

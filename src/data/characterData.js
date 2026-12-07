@@ -7,18 +7,17 @@ export const basePrice = {
   4: 5,
 };
 
-// Evolved stats = round(stat × evoFactor). Target: an evolved unit is worth about
-// 2.5 copies in one slot; glass cannons get a higher factor, as one big pool of hp
-// does less for them. (Factors are estimates, still to be checked in the balance simulation.)
+// Stats per class before the race multipliers.
+// Evolved stats = round(stat × evoFactor), applied to the finished base stats.
 export const classStats = {
-  knight: { tier: 1, hp: 34, strength: 12, evoFactor: 2.1 },
-  archer: { tier: 1, hp: 26, strength: 14, evoFactor: 2.1 },
-  mage: { tier: 2, hp: 25, strength: 20, evoFactor: 2.35 },
-  monk: { tier: 2, hp: 33, strength: 16, evoFactor: 2.15 },
-  cleric: { tier: 3, hp: 44, strength: 14, evoFactor: 2.1 },
-  rogue: { tier: 3, hp: 34, strength: 20, evoFactor: 2.35 },
-  paladin: { tier: 4, hp: 56, strength: 16, evoFactor: 2.1 },
-  summoner: { tier: 4, hp: 36, strength: 24, evoFactor: 2.45 },
+  knight: { tier: 1, hp: 34, strength: 12, evoFactor: 1.95 },
+  archer: { tier: 1, hp: 26, strength: 14, evoFactor: 2.05 },
+  mage: { tier: 2, hp: 25, strength: 20, evoFactor: 2.55 },
+  monk: { tier: 2, hp: 33, strength: 16, evoFactor: 2.08 },
+  cleric: { tier: 3, hp: 44, strength: 14, evoFactor: 2.08 },
+  rogue: { tier: 3, hp: 34, strength: 20, evoFactor: 2.21 },
+  paladin: { tier: 4, hp: 56, strength: 16, evoFactor: 2.0 },
+  summoner: { tier: 4, hp: 36, strength: 24, evoFactor: 2.05 },
 };
 
 export const raceModifiers = {
@@ -28,7 +27,19 @@ export const raceModifiers = {
   orc: { hpMult: 1.25, strMult: 1.15, priceMod: 1 },
   beast: { hpMult: 1.35, strMult: 1.1, priceMod: 1 },
   dwarf: { hpMult: 1.45, strMult: 1.0, priceMod: 1 },
-  dragon: { hpMult: 1.4, strMult: 1.4, priceMod: 2 },
+  dragon: { hpMult: 1.54, strMult: 1.54, priceMod: 2 },
+};
+
+// Tier tuning: one multiplier m per faction per tier, applied as hp × √m and strength × √m.
+// 1 = untouched. Found with the balance simulation (npm run sim -- --tune, OVERHAUL.md §8).
+export const tierMultipliers = {
+  human: { 1: 0.87, 2: 1.0, 3: 0.7, 4: 1.21 },
+  elf: { 1: 0.78, 2: 1.16, 3: 1.0, 4: 1.43 },
+  undead: { 1: 1.05, 2: 0.83, 3: 0.97, 4: 0.97 },
+  orc: { 1: 1.17, 2: 0.98, 3: 0.91, 4: 0.82 },
+  beast: { 1: 1.25, 2: 0.93, 3: 0.87, 4: 0.95 },
+  dwarf: { 1: 1.16, 2: 0.91, 3: 0.97, 4: 0.94 },
+  dragon: { 1: 0.8, 2: 1.23, 3: 1.78, 4: 0.77 },
 };
 
 export const characterDefinitions = [

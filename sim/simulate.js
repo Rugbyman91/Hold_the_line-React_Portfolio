@@ -1,76 +1,170 @@
-// Balance simulation, as described in Extra/sim.md.
+// Balance simulation, as described in Extra/SIMULATIE.md.
 // Uses the game's own data, battle engine and skills (imported, never copied).
 //
-// Run:   npm run sim              (full: 5000 battles per character per budget for test A)
-//        npm run sim -- --quick   (about 10x fewer battles, for a fast impression)
-// Output: a report in the terminal + raw results as CSV (";" separated) in sim/results/.
+// Run:   npm run sim                      all tests (A-H)
+//        npm run sim -- --quick           30% of the battle counts
+//        npm run sim -- --tune            tier tuning (OVERHAUL.md §8) + evolution check, then all tests
+//        npm run sim -- --only=A,D        only some tests
+//        npm run sim -- --seed=123        another random seed
+//        npm run sim -- --out=before      CSV files in sim/results/before/
+// Output: a report in the terminal + CSV files (";" separated) in sim/results/.
 
 import { mkdirSync, writeFileSync } from "node:fs"
-import { baseCharacters, evolutionCharacters, factions } from "../src/data/characters"
+import * as gameData from "../src/data/characterData"
+import { buildRoster, factions } from "../src/data/characters"
+import { waveBlueprints } from "../src/data/waves"
 import { createBattle, startBattle, takeTurn, battleOutcome } from "../src/game/battle"
-import { initSkills } from "../src/game/skills/skillEngine"
+import { initSkills, canFight } from "../src/game/skills/skillEngine"
 import { skillsOf, SKILLS } from "../src/game/skills/skills"
+import { getTier } from "../src/game/rules"
 import { TEAM_SIZE, ROW_SIZE } from "../src/game/constants"
 
-const QUICK = process.argv.includes("--quick")
-const BUDGETS = [4, 8, 14, 22]
-const N_CHARACTER = QUICK ? 500 : 5000 // test A, per character per budget
-const N_RACE = QUICK ? 200 : 2000 // test B, per race pair per budget
-const N_EVOLUTION = QUICK ? 300 : 3000 // test C, per character per comparison
-const N_SKILL = QUICK ? 300 : 2000 // test D, per character per budget (paired)
-const EVO_CHANCE = 0.35
-const MAX_ATTACKS = 400 // simulation only: a longer battle counts as a draw
-const FILLER_BUDGET = 8 // test C: the same random filler on both sides
-const OUT_DIR = "sim/results"
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+const args = process.argv.slice(2)
+const flag = name => args.includes(`--${name}`)
+const option = name => args.find(a => a.startsWith(`--${name}=`))?.split("=")[1]
 
-const evolvedOf = Object.fromEntries(evolutionCharacters.map(c => [c.id, c]))
+const SCALE = flag("quick") ? 0.3 : 1
+const ONLY = option("only")?.split(",") ?? ["A", "B", "C", "D", "E", "F", "G", "H"]
+const SEED = Number(option("seed") ?? 20261207)
+const n = count => Math.max(1, Math.round(count * SCALE))
+
+const CHECKPOINTS = [2, 4, 6, 9, 12, 16, 20]
+const N_A = n(30000) // per wave
+const N_B = n(15000) // per wave
+const N_D = n(1200) // per character per wave
+const D_WAVES = [4, 9, 16]
+const N_E = n(800) // per character per comparison
+const N_H = n(3000) // per wave
+const N_TUNE = n(14000) // per wave per tuning iteration
+const MAX_ATTACKS = 800 // measurement only: a longer battle counts as "endless"
+const OUT_DIR = `sim/results${option("out") ? `/${option("out")}` : ""}`
+
+// Tier -> the checkpoint waves its winrate is measured on (OVERHAUL.md §8)
+const TIER_WAVES = { 1: [2, 4], 2: [4, 6], 3: [6, 9, 12], 4: [9, 12, 16, 20] }
+
+// ---------------------------------------------------------------------------
+// Random numbers: one seedable generator for the engine and the simulation
+// ---------------------------------------------------------------------------
+let rngState = SEED >>> 0
+function seed(value) { rngState = value >>> 0 }
+Math.random = () => {
+    rngState = (rngState + 0x6D2B79F5) >>> 0
+    let t = rngState
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
 const pick = list => list[Math.floor(Math.random() * list.length)]
 
 // ---------------------------------------------------------------------------
-// Teams
+// Roster and economy
 // ---------------------------------------------------------------------------
-
-// Random purchases within the budget until nothing is affordable or the team has 8 units.
-// Every purchase has a 35% chance to be an evolved version (3x the price) if affordable.
-function buyTeam(pool, budget, { forced = null, maxUnits = TEAM_SIZE } = {}) {
-    const units = []
-    let gold = budget
-    if (forced) { units.push(forced); gold -= forced.price }
-
-    while (units.length < maxUnits) {
-        const affordable = pool.filter(c => c.price <= gold)
-        if (!affordable.length) break
-        const character = pick(affordable)
-        if (character.price * 3 <= gold && Math.random() < EVO_CHANCE) {
-            units.push(evolvedOf[character.id]); gold -= character.price * 3
-        } else {
-            units.push(character); gold -= character.price
-        }
+function makeRoster(overrides = {}) {
+    const { baseCharacters, evolutionCharacters } = buildRoster({ ...gameData, ...overrides })
+    return {
+        base: baseCharacters,
+        evolved: Object.fromEntries(evolutionCharacters.map(c => [c.id, c])),
+        byId: Object.fromEntries(baseCharacters.map(c => [c.id, c])),
     }
-    return units
 }
 
-// Rule of thumb: the half (rounded up, max 4) with the most hp in the frontline
+const budgetAt = wave => waveBlueprints.filter(w => w.id <= wave).reduce((sum, w) => sum + w.gold, 0)
+
+// ---------------------------------------------------------------------------
+// The player model (SIMULATIE.md §3)
+// ---------------------------------------------------------------------------
+const power = c => c.hp * c.strength
+
+// Random purchases within the factions and unlocked tiers. Returns the units and unspent gold.
+function buyTeam(roster, teamFactions, wave, { forced = null, budget = budgetAt(wave) } = {}) {
+    const tier = getTier(wave)
+    const pool = roster.base.filter(c => teamFactions.includes(c.race) && c.tier <= tier)
+    const units = [] // { id, evolved }
+    let gold = budget
+
+    const loose = id => units.filter(u => u.id === id && !u.evolved).length
+    const owned = id => units.some(u => u.id === id)
+    const statsOf = u => (u.evolved ? roster.evolved[u.id] : roster.byId[u.id])
+    const sellValue = u => statsOf(u).sellValue
+
+    function buy(character) {
+        gold -= character.price
+        units.push({ id: character.id, evolved: false })
+        if (loose(character.id) >= 3) { // 3 equal -> evolved
+            for (let k = 0; k < 3; k++) units.splice(units.findIndex(u => u.id === character.id && !u.evolved), 1)
+            units.push({ id: character.id, evolved: true })
+        }
+    }
+    function sell(unit) {
+        gold += sellValue(unit)
+        units.splice(units.indexOf(unit), 1)
+    }
+
+    if (forced) buy(forced)
+
+    for (let guard = 0; guard < 80; guard++) {
+        const affordable = pool.filter(c => c.price <= gold)
+
+        if (units.length < TEAM_SIZE) {
+            if (!affordable.length) break
+            // characters you already have are 3x as likely
+            const weighted = affordable.flatMap(c => (owned(c.id) ? [c, c, c] : [c]))
+            buy(pick(weighted))
+            continue
+        }
+
+        // Board full: a third copy still fits (it merges)
+        const mergeable = affordable.filter(c => loose(c.id) === 2)
+        if (mergeable.length) { buy(pick(mergeable)); continue }
+
+        // Sell the 2 weakest units and build an evolved unit of a higher tier
+        const weakest = [...units].sort((a, b) => power(statsOf(a)) - power(statsOf(b))).slice(0, 2)
+        const refund = weakest.reduce((sum, u) => sum + sellValue(u), 0)
+        const soldTier = Math.max(...weakest.map(u => roster.byId[u.id].tier))
+        const upgrades = pool.filter(c => c.tier > soldTier && c.price * 3 <= gold + refund)
+        if (upgrades.length) {
+            weakest.forEach(sell)
+            const target = pick(upgrades)
+            for (let k = 0; k < 3; k++) buy(target)
+            continue
+        }
+
+        // Sell the cheapest loose unit to make a pair of something you have once
+        const looseUnits = units.filter(u => !u.evolved).sort((a, b) => statsOf(a).price - statsOf(b).price)
+        const cheapest = looseUnits[0]
+        const singles = cheapest
+            ? pool.filter(c => c.id !== cheapest.id && loose(c.id) === 1 && c.price <= gold + sellValue(cheapest))
+            : []
+        if (singles.length) {
+            sell(cheapest)
+            buy(pick(singles))
+            continue
+        }
+        break
+    }
+
+    return { units: units.map(statsOf), gold }
+}
+
+// Rule of thumb: the half (rounded up, max 4) with the most health in the frontline
 function placeTeam(units) {
     const sorted = [...units].sort((a, b) => b.hp - a.hp)
     const frontCount = Math.min(ROW_SIZE, Math.ceil(sorted.length / 2))
     const board = Array(TEAM_SIZE).fill(null)
-    sorted.forEach((unit, i) => {
-        board[i < frontCount ? i : ROW_SIZE + (i - frontCount)] = unit
-    })
+    sorted.forEach((unit, i) => { board[i < frontCount ? i : ROW_SIZE + (i - frontCount)] = unit })
     return board
 }
 
 // ---------------------------------------------------------------------------
-// One battle with the real engine. Who starts is random (in the game the player
-// always starts; here the sides are symmetric, so a coin flip keeps it fair).
-// disabledSkillsOf: a character id whose skills are switched off in team A (test D).
+// One battle with the real engine.
+// A and B are symmetric in the balance tests, so a coin flip decides who starts;
+// in the difficulty test (H) the player always starts, as in the game.
 // ---------------------------------------------------------------------------
-function fight(unitsA, unitsB, { disabledSkillsOf = null } = {}) {
-    const aStarts = Math.random() < 0.5
-    const boardA = placeTeam(unitsA)
-    const boardB = placeTeam(unitsB)
-    const battle = createBattle({ team: aStarts ? boardA : boardB, enemy: aStarts ? boardB : boardA })
+function fight(boardA, boardB, { skills = true, aStarts = Math.random() < 0.5, disabledSkillsOf = null } = {}) {
+    const battle = createBattle({ team: aStarts ? boardA : boardB, enemy: aStarts ? boardB : boardA }, { skills })
     const aIndex = aStarts ? 0 : 1
 
     if (disabledSkillsOf !== null) {
@@ -84,10 +178,15 @@ function fight(unitsA, unitsB, { disabledSkillsOf = null } = {}) {
     while (true) {
         const outcome = battleOutcome(battle)
         if (outcome) {
+            const out = [0, 1].map(i => !battle.teams[i].some(canFight))
+            const anyAlive = i => battle.teams[i].some(u => u.hp > 0 && u.kind !== "token")
+            const kind = out[0] && out[1]
+                ? (anyAlive(0) || anyAlive(1) ? "bothZero" : "bothDead")
+                : "normal"
             const winnerIndex = outcome === "win" ? 0 : 1
-            return { score: winnerIndex === aIndex ? 1 : 0, draw: false, attacks, rounds }
+            return { score: winnerIndex === aIndex ? 1 : 0, kind, attacks, rounds }
         }
-        if (attacks >= MAX_ATTACKS) return { score: 0.5, draw: true, attacks, rounds }
+        if (attacks >= MAX_ATTACKS) return { score: 0.5, kind: "endless", attacks, rounds }
 
         const before = battle.lastSlot[side]
         takeTurn(battle, side)
@@ -99,170 +198,377 @@ function fight(unitsA, unitsB, { disabledSkillsOf = null } = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Statistics helpers
+// Helpers
 // ---------------------------------------------------------------------------
-const mean = values => values.reduce((a, b) => a + b, 0) / values.length
+const mean = values => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : NaN)
 const sd = values => { const m = mean(values); return Math.sqrt(mean(values.map(v => (v - m) ** 2))) }
-const pct = v => `${(v * 100).toFixed(1)}%`
-const pad = (text, n) => String(text).padEnd(n)
-const classes = [...new Set(baseCharacters.map(c => c.class))]
+const pct = v => (Number.isFinite(v) ? `${(v * 100).toFixed(1)}` : "  -  ")
+const pad = (text, width) => String(text).padEnd(width)
+const lpad = (text, width) => String(text).padStart(width)
+const otherFaction = exclude => pick(factions.filter(f => !exclude.includes(f)))
+const counter = () => ({ score: 0, n: 0 })
+const add = (c, score) => { c.score += score; c.n++ }
+const rate = c => (c && c.n ? c.score / c.n : NaN)
 
 function writeCsv(name, header, rows) {
     mkdirSync(OUT_DIR, { recursive: true })
-    const csv = [header, ...rows].map(row => row.map(v => (typeof v === "number" ? String(v).replace(".", ",") : v)).join(";")).join("\n")
+    const csv = [header, ...rows].map(row => row.map(v => (typeof v === "number" ? String(+v.toFixed(4)).replace(".", ",") : v)).join(";")).join("\n")
     writeFileSync(`${OUT_DIR}/${name}.csv`, csv + "\n")
 }
 
 function progress(label, done, total) {
-    process.stderr.write(`\r${label}: ${Math.round((done / total) * 100)}%   `)
+    if (done % Math.max(1, Math.floor(total / 50)) === 0 || done === total) {
+        process.stderr.write(`\r${label}: ${Math.round((done / total) * 100)}%   `)
+    }
     if (done === total) process.stderr.write("\n")
 }
 
 // ---------------------------------------------------------------------------
-// Test A: characters in mixed teams (+ test E: battle duration)
+// Test A (+ G with skills off, + F duration): mono faction against another mono faction
+// Both sides count: the result is a data point for both factions.
 // ---------------------------------------------------------------------------
-function testCharacters() {
-    const results = []
-    const duration = Object.fromEntries(BUDGETS.map(b => [b, { attacks: 0, rounds: 0, n: 0, draws: 0 }]))
-
-    baseCharacters.forEach((character, i) => {
-        const perBudget = {}
-        for (const budget of BUDGETS) {
-            if (character.price > budget) continue
-            let score = 0, draws = 0
-            for (let n = 0; n < N_CHARACTER; n++) {
-                const r = fight(buyTeam(baseCharacters, budget, { forced: character }), buyTeam(baseCharacters, budget))
-                score += r.score; if (r.draw) draws++
-                const d = duration[budget]; d.attacks += r.attacks; d.rounds += r.rounds; d.n++; if (r.draw) d.draws++
-            }
-            perBudget[budget] = { winrate: score / N_CHARACTER, draws }
-        }
-        const winrates = Object.values(perBudget).map(r => r.winrate)
-        results.push({ character, perBudget, winrate: mean(winrates), draws: Object.values(perBudget).reduce((a, r) => a + r.draws, 0) })
-        progress("Test A (characters)", i + 1, baseCharacters.length)
-    })
-    return { results, duration }
-}
-
-// ---------------------------------------------------------------------------
-// Test B: races, mono-race against mono-race (never the same race)
-// ---------------------------------------------------------------------------
-function testRaces() {
-    const score = Object.fromEntries(factions.map(r => [r, Object.fromEntries(BUDGETS.map(b => [b, { score: 0, n: 0, draws: 0 }]))]))
-    const pools = Object.fromEntries(factions.map(r => [r, baseCharacters.filter(c => c.race === r)]))
-    const pairs = factions.flatMap((a, i) => factions.slice(i + 1).map(b => [a, b]))
+function testFactions(roster, { battles = N_A, skills = true, label = "A", track = null } = {}) {
+    const result = Object.fromEntries(CHECKPOINTS.map(w => [w, Object.fromEntries(factions.map(f => [f, counter()]))]))
+    const duration = Object.fromEntries(CHECKPOINTS.map(w => [w, { rounds: 0, attacks: 0, n: 0, endless: 0, bothZero: 0, bothDead: 0, unspent: 0 }]))
     let done = 0
+    const total = CHECKPOINTS.length * battles
 
-    for (const budget of BUDGETS) {
-        for (const [a, b] of pairs) {
-            for (let n = 0; n < N_RACE; n++) {
-                const r = fight(buyTeam(pools[a], budget), buyTeam(pools[b], budget))
-                score[a][budget].score += r.score; score[a][budget].n++
-                score[b][budget].score += 1 - r.score; score[b][budget].n++
-                if (r.draw) { score[a][budget].draws++; score[b][budget].draws++ }
-            }
-            progress("Test B (races)", ++done, BUDGETS.length * pairs.length)
+    for (const wave of CHECKPOINTS) {
+        for (let i = 0; i < battles; i++) {
+            const a = factions[i % factions.length]
+            const b = otherFaction([a])
+            const teamA = buyTeam(roster, [a], wave)
+            const teamB = buyTeam(roster, [b], wave)
+            const r = fight(placeTeam(teamA.units), placeTeam(teamB.units), { skills })
+            add(result[wave][a], r.score)
+            add(result[wave][b], 1 - r.score)
+            track?.(teamA.units, r.score, wave)
+            track?.(teamB.units, 1 - r.score, wave)
+
+            const d = duration[wave]
+            d.rounds += r.rounds; d.attacks += r.attacks; d.n++
+            d.unspent += (teamA.gold + teamB.gold) / 2
+            if (r.kind === "endless") d.endless++
+            if (r.kind === "bothZero") d.bothZero++
+            if (r.kind === "bothDead") d.bothDead++
+            progress(`Test ${label}`, ++done, total)
         }
     }
-    return score
+    return { result, duration }
+}
+
+// Per faction: mean over the waves
+const factionMean = (result, faction, waves = CHECKPOINTS) => mean(waves.map(w => rate(result[w][faction])))
+
+// ---------------------------------------------------------------------------
+// Test B: two factions against a mono faction they don't play
+// ---------------------------------------------------------------------------
+const PAIRS = factions.flatMap((a, i) => factions.slice(i + 1).map(b => [a, b]))
+
+function testPairs(roster, track) {
+    const perPair = Object.fromEntries(CHECKPOINTS.map(w => [w, Object.fromEntries(PAIRS.map(p => [p.join("+"), counter()]))]))
+    let done = 0
+    const total = CHECKPOINTS.length * N_B
+    for (const wave of CHECKPOINTS) {
+        for (let i = 0; i < N_B; i++) {
+            const pair = PAIRS[i % PAIRS.length]
+            const enemy = otherFaction(pair)
+            const team = buyTeam(roster, pair, wave)
+            const opponent = buyTeam(roster, [enemy], wave)
+            const r = fight(placeTeam(team.units), placeTeam(opponent.units))
+            add(perPair[wave][pair.join("+")], r.score)
+            track?.(team.units, r.score, wave)
+            track?.(opponent.units, 1 - r.score, wave)
+            progress("Test B", ++done, total)
+        }
+    }
+    return perPair
 }
 
 // ---------------------------------------------------------------------------
-// Test C: evolution. 1 evolved + filler against 2 (and 3) loose copies + the same filler
+// Test D: the own skill of one character, paired (same teams and same dice, skill on/off)
 // ---------------------------------------------------------------------------
-function testEvolution() {
-    return baseCharacters.map((character, i) => {
-        const result = { character, vs2: 0, vs3: 0 }
+function testSkills(roster) {
+    const rows = []
+    let done = 0
+    const total = roster.base.length * D_WAVES.length
+    for (const character of roster.base) {
+        const row = { character, effect: {} }
+        for (const wave of D_WAVES) {
+            if (character.tier > getTier(wave) || character.price > budgetAt(wave)) { progress("Test D", ++done, total); continue }
+            let on = 0, off = 0
+            for (let k = 0; k < N_D; k++) {
+                const team = buyTeam(roster, [character.race], wave, { forced: character })
+                const opponent = buyTeam(roster, [otherFaction([character.race])], wave)
+                const boardA = placeTeam(team.units), boardB = placeTeam(opponent.units)
+                const battleSeed = Math.floor(Math.random() * 2 ** 32)
+                const aStarts = Math.random() < 0.5
+                const after = Math.floor(Math.random() * 2 ** 32)
+                seed(battleSeed); on += fight(boardA, boardB, { aStarts }).score
+                seed(battleSeed); off += fight(boardA, boardB, { aStarts, disabledSkillsOf: character.id }).score
+                seed(after)
+            }
+            row.effect[wave] = (on - off) / N_D
+            progress("Test D", ++done, total)
+        }
+        rows.push(row)
+    }
+    return rows
+}
+
+// ---------------------------------------------------------------------------
+// Test E: 1 evolved + 4 fillers against 2 and 3 loose copies + the same fillers
+// ---------------------------------------------------------------------------
+function testEvolution(roster) {
+    let done = 0
+    return roster.base.map(character => {
+        const fillerPool = roster.base.filter(c => c.race === character.race && c.tier <= 2)
+        const row = { character }
         for (const copies of [2, 3]) {
             let score = 0
-            for (let n = 0; n < N_EVOLUTION; n++) {
-                const filler = buyTeam(baseCharacters, FILLER_BUDGET, { maxUnits: TEAM_SIZE - copies })
-                const evolvedSide = [evolvedOf[character.id], ...filler]
-                const looseSide = [...Array(copies).fill(character), ...filler]
-                score += fight(evolvedSide, looseSide).score
+            for (let k = 0; k < N_E; k++) {
+                const fillers = Array.from({ length: 4 }, () => pick(fillerPool))
+                const evolvedSide = [roster.evolved[character.id], ...fillers]
+                const looseSide = [...Array(copies).fill(character), ...fillers]
+                score += fight(placeTeam(evolvedSide), placeTeam(looseSide)).score
             }
-            result[`vs${copies}`] = score / N_EVOLUTION
+            row[`vs${copies}`] = score / N_E
         }
-        progress("Test C (evolution)", i + 1, baseCharacters.length)
-        return result
+        progress("Test E", ++done, roster.base.length)
+        return row
     })
 }
 
 // ---------------------------------------------------------------------------
-// Test D: the effect of each character's own skill (paired: same teams, skill on/off)
+// Test H: difficulty. The random player (2 factions, the game's default) against the waves.
+// One extra life: after a loss a bonus shop round (a new purchase, same budget) and a retry.
 // ---------------------------------------------------------------------------
-function testSkills() {
-    return baseCharacters.map((character, i) => {
-        let on = 0, off = 0, n = 0
-        for (const budget of BUDGETS) {
-            if (character.price > budget) continue
-            for (let k = 0; k < N_SKILL; k++) {
-                const a = buyTeam(baseCharacters, budget, { forced: character })
-                const b = buyTeam(baseCharacters, budget)
-                on += fight(a, b).score
-                off += fight(a, b, { disabledSkillsOf: character.id }).score
-                n++
+function testDifficulty(roster) {
+    const rows = []
+    let done = 0
+    for (const blueprint of waveBlueprints) {
+        const wave = blueprint.id
+        let first = 0, withRetry = 0
+        for (let k = 0; k < N_H; k++) {
+            const playerFactions = pickFactions(2)
+            const enemyFaction = otherFaction(playerFactions)
+            const enemyBoard = enemyBoardFor(roster, blueprint, enemyFaction)
+            const attempt = () => fight(placeTeam(buyTeam(roster, playerFactions, wave).units), enemyBoard, { aStarts: true }).score === 1
+            const firstTry = attempt()
+            const secondTry = !firstTry && attempt() // the extra life: a new purchase, same wave
+            if (firstTry) first++
+            if (firstTry || secondTry) withRetry++
+        }
+        rows.push({ wave, first: first / N_H, withRetry: withRetry / N_H })
+        progress("Test H", ++done, waveBlueprints.length)
+    }
+    return rows
+}
+
+function pickFactions(count) {
+    const chosen = []
+    while (chosen.length < count) chosen.push(otherFaction(chosen))
+    return chosen
+}
+
+function enemyBoardFor(roster, blueprint, faction) {
+    const board = Array(TEAM_SIZE).fill(null)
+    const idOf = cls => roster.base.find(c => c.race === faction && c.class === cls).id
+    blueprint.front.forEach((cls, i) => { board[i] = i < blueprint.evolvedFront ? roster.evolved[idOf(cls)] : roster.byId[idOf(cls)] })
+    blueprint.back.forEach((cls, i) => { board[ROW_SIZE + i] = i < blueprint.evolvedBack ? roster.evolved[idOf(cls)] : roster.byId[idOf(cls)] })
+    return board
+}
+
+// ---------------------------------------------------------------------------
+// Tier tuning (OVERHAUL.md §8): m <- m × (1 + 0.6 × (0.5 - winrate)), at most 10 rounds
+// ---------------------------------------------------------------------------
+function tuneTiers() {
+    const multipliers = JSON.parse(JSON.stringify(gameData.tierMultipliers))
+    const history = []
+    for (let round = 1; round <= 10; round++) {
+        const roster = makeRoster({ tierMultipliers: multipliers })
+        const { result } = testFactions(roster, { battles: N_TUNE, label: `tuning round ${round}` })
+        let worst = 0
+        const rates = {}
+        for (const faction of factions) {
+            rates[faction] = {}
+            for (const tier of [1, 2, 3, 4]) {
+                const wr = factionMean(result, faction, TIER_WAVES[tier])
+                rates[faction][tier] = wr
+                worst = Math.max(worst, Math.abs(0.5 - wr))
             }
         }
-        progress("Test D (skills)", i + 1, baseCharacters.length)
-        return { character, skills: skillsOf(character.id).map(id => SKILLS[id].name).join(" + "), on: on / n, off: off / n, effect: (on - off) / n }
-    })
+        history.push({ round, worst, rates: JSON.parse(JSON.stringify(rates)), multipliers: JSON.parse(JSON.stringify(multipliers)) })
+        console.log(`  round ${round}: worst faction/tier is ${(worst * 100).toFixed(1)} pp from 50%`)
+        if (worst < 0.02) break
+        for (const faction of factions) {
+            for (const tier of [1, 2, 3, 4]) {
+                multipliers[faction][tier] = +(multipliers[faction][tier] * (1 + 0.6 * (0.5 - rates[faction][tier]))).toFixed(4)
+            }
+        }
+    }
+    return { multipliers, history }
+}
+
+// Evolution factors: only changed for classes outside the target (vs 3 loose 30-40%, vs 2 loose 70-85%)
+function tuneEvolution(tierMultipliers) {
+    const classStats = JSON.parse(JSON.stringify(gameData.classStats))
+    const classes = Object.keys(classStats)
+    for (let round = 1; round <= 6; round++) {
+        const roster = makeRoster({ tierMultipliers, classStats })
+        const rows = testEvolution(roster)
+        let changed = false
+        for (const cls of classes) {
+            const own = rows.filter(r => r.character.class === cls)
+            const vs3 = mean(own.map(r => r.vs3)), vs2 = mean(own.map(r => r.vs2))
+            let step = 0
+            if (vs3 > 0.40 || vs2 > 0.85) step = -Math.max(vs3 - 0.35, vs2 - 0.775) * 0.5
+            else if (vs3 < 0.30 || vs2 < 0.70) step = Math.max(0.35 - vs3, 0.775 - vs2) * 0.5
+            if (step) {
+                classStats[cls].evoFactor = +(classStats[cls].evoFactor * (1 + step)).toFixed(3)
+                changed = true
+            }
+        }
+        console.log(`  evolution round ${round}: ${changed ? "adjusted" : "all classes on target"}`)
+        if (!changed) break
+    }
+    return Object.fromEntries(classes.map(cls => [cls, classStats[cls].evoFactor]))
 }
 
 // ---------------------------------------------------------------------------
 // Report
 // ---------------------------------------------------------------------------
-const started = Date.now()
-const { results: chars, duration } = testCharacters()
-const races = testRaces()
-const evolution = testEvolution()
-const skills = testSkills()
+function runAll(roster, title) {
+    console.log(`\n================ ${title} ================`)
+    const started = Date.now()
+    const tests = {}
+    writeCsv("roster", ["id", "race", "class", "tier", "name", "price", "hp", "strength", "evo_hp", "evo_strength"],
+        roster.base.map(c => [c.id, c.race, c.class, c.tier, c.name, c.price, c.hp, c.strength, roster.evolved[c.id].hp, roster.evolved[c.id].strength]))
+    const presence = {} // test C: id -> counter
+    const track = (units, score) => {
+        for (const id of new Set(units.map(u => u.id))) add(presence[id] ??= counter(), score)
+    }
 
-const label = c => `${c.race} ${c.class} (${c.name})`
-const winrates = chars.map(r => r.winrate)
-const sorted = [...chars].sort((a, b) => b.winrate - a.winrate)
+    if (ONLY.some(t => "ACF".includes(t))) tests.A = testFactions(roster, { track })
+    if (ONLY.some(t => "BC".includes(t))) tests.B = testPairs(roster, track)
+    if (ONLY.includes("D")) tests.D = testSkills(roster)
+    if (ONLY.includes("E")) tests.E = testEvolution(roster)
+    if (ONLY.includes("G")) tests.G = testFactions(roster, { skills: false, label: "G" })
+    if (ONLY.includes("H")) tests.H = testDifficulty(roster)
+    console.log(`(${((Date.now() - started) / 1000).toFixed(0)} s)`)
 
-console.log(`\n=== BALANCE SIMULATION ${QUICK ? "(quick)" : ""} — ${((Date.now() - started) / 1000).toFixed(0)}s ===`)
-console.log(`Limits: random purchases (no synergy-seeking player), rule-of-thumb placement, no tiers per wave.`)
+    const waveHeader = CHECKPOINTS.map(w => lpad(`w${w}`, 6)).join("")
+    const factionTable = (result, name) => {
+        console.log(`  ${pad("faction", 8)}${waveHeader}  ${lpad("mean", 6)}`)
+        for (const f of factions) {
+            console.log(`  ${pad(f, 8)}${CHECKPOINTS.map(w => lpad(pct(rate(result[w][f])), 6)).join("")}  ${lpad(pct(factionMean(result, f)), 6)}`)
+        }
+        writeCsv(name, ["faction", ...CHECKPOINTS.map(w => `wave_${w}`), "mean"],
+            factions.map(f => [f, ...CHECKPOINTS.map(w => rate(result[w][f])), factionMean(result, f)]))
+    }
 
-console.log(`\n--- Test A: characters (mixed teams), average over the budgets they are affordable in ---`)
-console.log(`mean ${pct(mean(winrates))}  sd ${(sd(winrates) * 100).toFixed(1)}  min ${pct(Math.min(...winrates))}  max ${pct(Math.max(...winrates))}  draws ${chars.reduce((a, r) => a + r.draws, 0)}`)
-console.log(`Top 6:`); sorted.slice(0, 6).forEach(r => console.log(`  ${pad(pct(r.winrate), 7)} ${label(r.character)}`))
-console.log(`Bottom 6:`); sorted.slice(-6).reverse().forEach(r => console.log(`  ${pad(pct(r.winrate), 7)} ${label(r.character)}`))
+    if (tests.A && ONLY.includes("A")) {
+        console.log(`\n--- A: 1 faction against another faction (${N_A} battles per wave). Target 45-55% mean, 40-60% per wave ---`)
+        factionTable(tests.A.result, "A_factions")
+    }
 
-console.log(`\nPer class (mixed):`)
-classes.forEach(cls => console.log(`  ${pad(cls, 10)} ${pct(mean(chars.filter(r => r.character.class === cls).map(r => r.winrate)))}`))
-console.log(`Per race (mixed):`)
-factions.forEach(race => console.log(`  ${pad(race, 10)} ${pct(mean(chars.filter(r => r.character.race === race).map(r => r.winrate)))}`))
+    if (tests.B) {
+        const monoRate = (f, w) => rate(tests.A?.result[w][f])
+        console.log(`\n--- B: 2 factions against a faction they don't play (${N_B} per wave). Target: pair >= mean of both monos + 2 pp ---`)
+        const rows = PAIRS.map(pair => {
+            const key = pair.join("+")
+            const pairRate = mean(CHECKPOINTS.map(w => rate(tests.B[w][key])))
+            const monoMean = mean(CHECKPOINTS.map(w => mean(pair.map(f => monoRate(f, w)))))
+            const bestMono = mean(CHECKPOINTS.map(w => Math.max(...pair.map(f => monoRate(f, w)))))
+            return { key, pairRate, vsMean: pairRate - monoMean, vsBest: pairRate - bestMono }
+        }).sort((a, b) => b.pairRate - a.pairRate)
+        console.log(`  mean gain vs both monos: ${(mean(rows.map(r => r.vsMean)) * 100).toFixed(1)} pp, vs the best mono: ${(mean(rows.map(r => r.vsBest)) * 100).toFixed(1)} pp; pairs worse than their best mono: ${rows.filter(r => r.vsBest < 0).length}/${rows.length}`)
+        console.log(`  per faction (mean of its pairs):`)
+        for (const f of factions) {
+            const own = rows.filter(r => r.key.split("+").includes(f))
+            console.log(`    ${pad(f, 8)} ${lpad(pct(mean(own.map(r => r.pairRate))), 6)}  vs monos ${lpad((mean(own.map(r => r.vsMean)) * 100).toFixed(1), 5)} pp`)
+        }
+        console.log(`  best 5 pairs:  ${rows.slice(0, 5).map(r => `${r.key} ${pct(r.pairRate)}`).join(", ")}`)
+        console.log(`  worst 5 pairs: ${rows.slice(-5).map(r => `${r.key} ${pct(r.pairRate)}`).join(", ")}`)
+        writeCsv("B_pairs", ["pair", ...CHECKPOINTS.map(w => `wave_${w}`), "mean", "vs_mono_mean", "vs_best_mono"],
+            rows.map(r => [r.key, ...CHECKPOINTS.map(w => rate(tests.B[w][r.key])), r.pairRate, r.vsMean, r.vsBest]))
+    }
 
-console.log(`\n--- Test B: races, mono against mono ---`)
-console.log(`  ${pad("race", 10)} ${BUDGETS.map(b => pad(`${b} gold`, 9)).join("")} draws`)
-factions.forEach(race => console.log(`  ${pad(race, 10)} ${BUDGETS.map(b => pad(pct(races[race][b].score / races[race][b].n), 9)).join("")} ${BUDGETS.reduce((a, b) => a + races[race][b].draws, 0)}`))
+    if (ONLY.includes("C") && Object.keys(presence).length) {
+        const rows = roster.base.map(c => ({ c, wr: rate(presence[c.id]), n: presence[c.id]?.n ?? 0 })).filter(r => r.n)
+        const values = rows.map(r => r.wr)
+        rows.sort((a, b) => b.wr - a.wr)
+        console.log(`\n--- C: characters (teams it is in, from A+B). Target sd <= 7, all 35-65% ---`)
+        console.log(`  mean ${pct(mean(values))}  sd ${(sd(values) * 100).toFixed(1)}  min ${pct(Math.min(...values))}  max ${pct(Math.max(...values))}  outside 35-65: ${rows.filter(r => r.wr < 0.35 || r.wr > 0.65).length}`)
+        console.log(`  top 10:    ${rows.slice(0, 10).map(r => `${r.c.name} ${pct(r.wr)}`).join(", ")}`)
+        console.log(`  bottom 10: ${rows.slice(-10).reverse().map(r => `${r.c.name} ${pct(r.wr)}`).join(", ")}`)
+        writeCsv("C_characters", ["id", "race", "class", "tier", "name", "hp", "strength", "winrate", "battles"],
+            rows.map(r => [r.c.id, r.c.race, r.c.class, r.c.tier, r.c.name, r.c.hp, r.c.strength, r.wr, r.n]))
+    }
 
-console.log(`\n--- Test C: evolution (1 evolved vs 2 / 3 loose copies, same filler). Target 70-80% / 30-40% ---`)
-classes.forEach(cls => {
-    const rows = evolution.filter(r => r.character.class === cls)
-    console.log(`  ${pad(cls, 10)} vs 2: ${pad(pct(mean(rows.map(r => r.vs2))), 7)} vs 3: ${pct(mean(rows.map(r => r.vs3)))}`)
-})
+    if (tests.D) {
+        console.log(`\n--- D: own skill, paired (${N_D} per character per wave), in pp. Target: T1-2 <= ~15 at wave 4, none > 30, near 0 = does nothing ---`)
+        const rows = tests.D.map(r => ({ ...r, skill: skillsOf(r.character.id).map(id => SKILLS[id].name).join(" + "), avg: mean(Object.values(r.effect)) }))
+        const line = r => `${pad(r.character.name, 16)} ${pad(r.skill, 21)} ${D_WAVES.map(w => lpad(r.effect[w] === undefined ? "-" : (r.effect[w] * 100).toFixed(1), 6)).join("")}`
+        console.log(`  ${pad("", 16)} ${pad("", 21)} ${D_WAVES.map(w => lpad(`w${w}`, 6)).join("")}`)
+        ;[...rows].sort((a, b) => b.avg - a.avg).forEach(r => console.log(`  ${line(r)}`))
+        writeCsv("D_skills", ["id", "race", "class", "tier", "name", "skill", ...D_WAVES.map(w => `effect_wave_${w}`)],
+            rows.map(r => [r.character.id, r.character.race, r.character.class, r.character.tier, r.character.name, r.skill, ...D_WAVES.map(w => r.effect[w] ?? "")]))
+    }
 
-console.log(`\n--- Test D: effect of the own skill (paired, in percentage points) ---`)
-const bySkill = [...skills].sort((a, b) => b.effect - a.effect)
-console.log(`Strongest 8:`); bySkill.slice(0, 8).forEach(r => console.log(`  ${pad(`+${(r.effect * 100).toFixed(1)}`, 7)} ${pad(r.skills, 24)} ${label(r.character)}`))
-console.log(`Weakest 8:`); bySkill.slice(-8).reverse().forEach(r => console.log(`  ${pad((r.effect * 100).toFixed(1), 7)} ${pad(r.skills, 24)} ${label(r.character)}`))
+    if (tests.E) {
+        console.log(`\n--- E: evolution (${N_E} per character). Target vs 3 loose 30-40%, vs 2 loose 70-85% ---`)
+        for (const cls of Object.keys(gameData.classStats)) {
+            const own = tests.E.filter(r => r.character.class === cls)
+            const vs2 = mean(own.map(r => r.vs2)), vs3 = mean(own.map(r => r.vs3))
+            const ok = vs3 >= 0.3 && vs3 <= 0.4 && vs2 >= 0.7 && vs2 <= 0.85
+            console.log(`  ${pad(cls, 9)} vs 2: ${lpad(pct(vs2), 5)}  vs 3: ${lpad(pct(vs3), 5)}  ${ok ? "" : "<- outside target"}`)
+        }
+        writeCsv("E_evolution", ["id", "race", "class", "name", "vs2", "vs3"],
+            tests.E.map(r => [r.character.id, r.character.race, r.character.class, r.character.name, r.vs2, r.vs3]))
+    }
 
-console.log(`\n--- Test E: battle duration ---`)
-BUDGETS.forEach(b => { const d = duration[b]; console.log(`  ${pad(`${b} gold`, 8)} ${pad((d.rounds / d.n).toFixed(1), 5)} full rounds  ${(d.attacks / d.n).toFixed(1)} turns  draws ${d.draws}`) })
+    if (tests.A && ONLY.includes("F")) {
+        console.log(`\n--- F: duration and edge cases (from A). Target: endless = 0 ---`)
+        console.log(`  ${pad("wave", 6)}${lpad("rounds", 8)}${lpad("turns", 8)}${lpad("endless", 9)}${lpad("0-str", 7)}${lpad("both dead", 11)}${lpad("unspent", 9)}`)
+        for (const w of CHECKPOINTS) {
+            const d = tests.A.duration[w]
+            console.log(`  ${pad(w, 6)}${lpad((d.rounds / d.n).toFixed(1), 8)}${lpad((d.attacks / d.n).toFixed(1), 8)}${lpad(d.endless, 9)}${lpad(d.bothZero, 7)}${lpad(d.bothDead, 11)}${lpad((d.unspent / d.n).toFixed(1), 9)}`)
+        }
+        writeCsv("F_duration", ["wave", "rounds", "turns", "endless", "both_zero_strength", "both_dead", "unspent_gold"],
+            CHECKPOINTS.map(w => { const d = tests.A.duration[w]; return [w, d.rounds / d.n, d.attacks / d.n, d.endless, d.bothZero, d.bothDead, d.unspent / d.n] }))
+    }
 
-// Raw results
-writeCsv("characters", ["id", "race", "class", "name", "price", ...BUDGETS.map(b => `winrate_${b}`), "winrate", "draws"],
-    chars.map(r => [r.character.id, r.character.race, r.character.class, r.character.name, r.character.price,
-        ...BUDGETS.map(b => r.perBudget[b] ? +r.perBudget[b].winrate.toFixed(4) : ""), +r.winrate.toFixed(4), r.draws]))
-writeCsv("races_mono", ["race", ...BUDGETS.map(b => `winrate_${b}`), "draws"],
-    factions.map(race => [race, ...BUDGETS.map(b => +(races[race][b].score / races[race][b].n).toFixed(4)), BUDGETS.reduce((a, b) => a + races[race][b].draws, 0)]))
-writeCsv("evolution", ["id", "race", "class", "name", "vs2", "vs3"],
-    evolution.map(r => [r.character.id, r.character.race, r.character.class, r.character.name, +r.vs2.toFixed(4), +r.vs3.toFixed(4)]))
-writeCsv("skills", ["id", "race", "class", "name", "skills", "with_skill", "without_skill", "effect"],
-    skills.map(r => [r.character.id, r.character.race, r.character.class, r.character.name, r.skills, +r.on.toFixed(4), +r.off.toFixed(4), +r.effect.toFixed(4)]))
-writeCsv("duration", ["budget", "rounds", "turns", "draws"],
-    BUDGETS.map(b => [b, +(duration[b].rounds / duration[b].n).toFixed(2), +(duration[b].attacks / duration[b].n).toFixed(2), duration[b].draws]))
-console.log(`\nCSV files written to ${OUT_DIR}/`)
+    if (tests.G) {
+        console.log(`\n--- G: test A with every skill (and Rivalry) off: base strength per faction ---`)
+        factionTable(tests.G.result, "G_no_skills")
+    }
+
+    if (tests.H) {
+        console.log(`\n--- H: difficulty against the waves (random player, 2 factions, ${N_H} per wave). Target ~80%, heavy waves (10, 15, 20) ~60% ---`)
+        console.log(`  ${tests.H.map(r => `w${r.wave} ${pct(r.first)}/${pct(r.withRetry)}`).join("  ")}`)
+        console.log(`  (first try / with the extra life)`)
+        writeCsv("H_difficulty", ["wave", "first_try", "with_extra_life"], tests.H.map(r => [r.wave, r.first, r.withRetry]))
+    }
+    return tests
+}
+
+// ---------------------------------------------------------------------------
+console.log(`Balance simulation${SCALE < 1 ? " (quick)" : ""}, seed ${SEED}`)
+console.log(`Budget per checkpoint: ${CHECKPOINTS.map(w => `w${w} ${budgetAt(w)}g (T${getTier(w)})`).join(", ")}`)
+
+if (flag("tune")) {
+    console.log(`\n=== Tier tuning (${N_TUNE} battles per wave per round) ===`)
+    const { multipliers, history } = tuneTiers()
+    console.log(`\n=== Evolution check ===`)
+    const evoFactors = tuneEvolution(multipliers)
+    mkdirSync(OUT_DIR, { recursive: true })
+    writeFileSync(`${OUT_DIR}/tuning.json`, JSON.stringify({ multipliers, evoFactors, history }, null, 2))
+    console.log(`\nTier multipliers and evolution factors written to ${OUT_DIR}/tuning.json`)
+    const classStats = JSON.parse(JSON.stringify(gameData.classStats))
+    for (const [cls, f] of Object.entries(evoFactors)) classStats[cls].evoFactor = f
+    runAll(makeRoster({ tierMultipliers: multipliers, classStats }), "AFTER TUNING (candidate configuration)")
+} else {
+    runAll(makeRoster(), "CURRENT GAME DATA")
+}
+console.log(`\nCSV files in ${OUT_DIR}/`)

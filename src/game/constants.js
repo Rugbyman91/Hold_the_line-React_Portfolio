@@ -6,7 +6,7 @@ export const SHOP_SIZE = 3
 export const REROLL_COST = 1 // the first reroll of every round is free
 
 // Run setup
-export const STARTING_GOLD = 4
+export const STARTING_GOLD = 4 // = the gold of wave 1 (see waves.js)
 export const STARTING_WAVE = 1
 export const FINAL_WAVE = 20
 

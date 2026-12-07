@@ -119,7 +119,7 @@ export default function CharacterSlot({
 
                     <StatBadge kind="hp" value={unit.hp} />
                     {showPrice && <span className="card-price coin" title="Price">{unit.price}</span>}
-                    <StatBadge kind="strength" value={unit.strength} />
+                    {unit.strength !== null && <StatBadge kind="strength" value={unit.strength} />}
                 </div>
             ) : socketIcon && (
                 <svg className="socket-icon" viewBox="0 0 24 24" aria-hidden="true">

@@ -1,464 +1,546 @@
-// Every skill = a trigger + a list of actions.
-// action = { effect, target, base?, value?, ...extra params }
-// evo = fields that override every action for an evolved character.
+// Every skill = a trigger + a list of actions (see skillEngine.js for how they run).
+// action = { effect, target, base?, value?, count?, ...extra, evo? }
+// action.evo = the fields that change when the unit is evolved.
 //
-// Triggers: battleStart, onTurn, onAttack, onHit, onKill, allyDeath, enemyDeath, anyDeath
-// Statuses: shield, poison, stun, taunt, flying, revive, berserk (each stack = 1 extra attack per turn)
-// onTurn = at the start of each of the unit's own turns (also when it is stunned).
-// "every: n" = only fires every n-th time the trigger goes off.
-// Battles are short, so skills that should work regularly use onTurn.
+// Triggers
+//   battleStart     before the first attack (also when a summoned unit appears)
+//   onTurn          start of the unit's own turn, after poison
+//   onAttack        after the unit's own attack (target, damage)
+//   onHit           hit by an attack and survived (attacker, damage). Reactions never trigger reactions.
+//   onKill          killed an enemy that is not summoned
+//   firstAllyDeath  the first ally of the battle that falls (not summoned)
+//   allyDeath       every ally that falls (not summoned); with "every: n" only every n-th one
+//   ownDeath        the unit itself falls (killer)
+//   belowHalf       the first time the unit drops below 50% health
+//   quarterHpLost   every full 25% of its max health it has lost (damage taken adds up)
+//   attackModifier  passive: changes the damage of its own attacks (modifier + value)
 //
-// description / evoDescription are shown in the detail screen.
+// description / evoDescription are shown in the detail screen and the glossary.
 
-// Tokens take the race of their summoner unless stated otherwise, and use the same skills.
-// row = preferred row; when it is full, the other row.
+// Summoned units. One stat: strength = health (strength buffs raise both).
+// kind "minion" attacks, kind "token" never attacks and doesn't count as a fighter.
+// Evolved summoners summon evolved ones: double value, and the evolved version of their skills.
+// row = preferred row when the summon has no fixed place.
 export const TOKENS = {
-    militia: { name: "Militia", plural: "Militia", row: "front", hp: 15, strength: 6, skills: ["shieldWall"] },
-    ancestor: { name: "Ancestor", plural: "Ancestors", row: "back", hp: 10, strength: 15 },
-    wolfPup: { name: "Wolf Pup", plural: "Wolf Pups", row: "front", hp: 12, strength: 6 },
-    skeleton: { name: "Skeleton", plural: "Skeletons", row: "front", race: "undead", hp: 10, strength: 6 },
-    sprite: { name: "Sprite", plural: "Sprites", row: "back", hp: 8, strength: 2, skills: ["bless"] },
-    golem: { name: "Golem", plural: "Golems", row: "front", hp: 30, strength: 5, skills: ["taunt"] },
+    militia: { name: "Militia", plural: "Militia", kind: "minion", value: 12, row: "front" },
+    ancestor: { name: "Ancestor", plural: "Ancestors", kind: "token", value: 8, row: "back", skills: ["ancestralBlessing"] },
+    wolfPup: { name: "Wolf Pup", plural: "Wolf Pups", kind: "minion", value: 8, row: "front" },
+    skeleton: { name: "Skeleton", plural: "Skeletons", kind: "minion", value: 6, row: "front", race: "undead" },
+    boneColossus: { name: "Bone Colossus", plural: "Bone Colossi", kind: "minion", value: 14, row: "front" },
+    dragonWhelp: { name: "Dragon Whelp", plural: "Dragon Whelps", kind: "minion", value: 8, row: "back", skills: ["elementalSpark"] },
+    thornling: { name: "Thornling", plural: "Thornlings", kind: "token", value: 6, row: "front", skills: ["thornHide"] },
+    golem: { name: "Golem", plural: "Golems", kind: "token", value: 14, row: "front", skills: ["guard", "thornHide"] },
 }
 
+// The statuses that count as "different statuses" (Exploit, Elemental Fury, Attunement, ...)
+export const AILMENTS = ["poison", "burn", "weaken", "daze"]
+
+const summonText = (token, place) => ({
+    description: `When the first ally falls, a ${TOKENS[token].name} (${TOKENS[token].kind}, ${TOKENS[token].value}) ${place}.`,
+    evoDescription: `When the first ally falls, an evolved ${TOKENS[token].name} (${TOKENS[token].value * 2}) ${place}.`,
+})
+
 export const SKILLS = {
-    // --- Shields / defence ---
-    shieldWall: {
-        name: "Shield Wall",
-        description: "Starts with a shield, and so do adjacent allies.",
-        evoDescription: "Starts with 2 shields, and so do adjacent allies.",
-        trigger: "battleStart",
-        actions: [{ effect: "status", status: "shield", target: "aroundSelf", radius: 1, value: 1 }],
-        evo: { value: 2 },
+    // ------------------------------------------------------------------ HUMAN
+    cleave: {
+        name: "Cleave",
+        description: "After attacking, hits the units left and right of the target for 20% strength.",
+        trigger: "onAttack",
+        actions: [{ effect: "damage", target: "targetNeighbors", base: "strength", value: 0.2 }],
     },
-    defender: {
-        name: "Defender",
-        description: "Taunts and starts with a shield.",
-        evoDescription: "Taunts and starts with 2 shields.",
-        trigger: "battleStart",
+    fireArrow: {
+        name: "Fire Arrow",
+        description: "Attacks Burn the target (Burn 1).",
+        evoDescription: "Attacks Burn the target (Burn 2).",
+        trigger: "onAttack",
+        actions: [{ effect: "status", status: "burn", target: "target", value: 1, evo: { value: 2 } }],
+    },
+    fireball: {
+        name: "Fireball",
+        description: "After attacking, hits the units next to the target for 30% strength and Burns them (Burn 1).",
+        evoDescription: "After attacking, hits the units next to the target for 30% strength and Burns them (Burn 2).",
+        trigger: "onAttack",
         actions: [
-            { effect: "status", status: "taunt", target: "self", value: 1 },
-            { effect: "status", status: "shield", target: "self", value: 1 },
+            { effect: "damage", target: "targetNeighbors", base: "strength", value: 0.3 },
+            { effect: "status", status: "burn", target: "previous", value: 1, evo: { value: 2 } },
         ],
-        evo: { value: 2 },
     },
-    taunt: {
-        name: "Taunt",
-        description: "Enemies are forced to target this unit while it stands in the frontline.",
+    whirlwind: {
+        name: "Whirlwind",
+        description: "Before battle, hits 2 random frontline enemies for 25% strength.",
+        trigger: "battleStart",
+        actions: [{ effect: "damage", target: "randomEnemyFront", count: 2, base: "strength", value: 0.25 }],
+    },
+    purifyingFlame: {
+        name: "Purifying Flame",
+        description: "At the start of its turn, Burns a random enemy (Burn 3).",
+        evoDescription: "At the start of its turn, Burns a random enemy (Burn 4).",
+        trigger: "onTurn",
+        actions: [{ effect: "status", status: "burn", target: "randomEnemy", skipTokens: true, value: 3, evo: { value: 4 } }],
+    },
+    exploit: {
+        name: "Exploit",
+        description: "Attacks deal 25% more damage for every different status on the target (Poison, Burn, Weaken, Daze).",
+        trigger: "attackModifier",
+        modifier: "perAilment",
+        value: 0.25,
+    },
+    sweep: {
+        name: "Sweep",
+        description: "After attacking, hits the rest of the target's row for 30% strength.",
+        trigger: "onAttack",
+        actions: [{ effect: "damage", target: "restOfTargetRow", base: "strength", value: 0.3 }],
+    },
+    callMilitia: {
+        name: "Call Militia",
+        ...summonText("militia", "takes its place"),
+        trigger: "firstAllyDeath",
+        actions: [{ effect: "summon", target: "self", token: "militia", at: "fallenSpot" }],
+    },
+
+    // ------------------------------------------------------------------ ORC
+    warShout: {
+        name: "War Shout",
+        description: "Before battle, the allies left and right of it gain 3 strength.",
+        evoDescription: "Before battle, the allies left and right of it gain 5 strength.",
+        trigger: "battleStart",
+        actions: [{ effect: "buff", target: "selfNeighbors", value: 3, evo: { value: 5 } }],
+    },
+    poisonArrow: {
+        name: "Poison Arrow",
+        description: "Attacks Poison the target (Poison 2).",
+        evoDescription: "Attacks Poison the target (Poison 3).",
+        trigger: "onAttack",
+        actions: [{ effect: "status", status: "poison", target: "target", value: 2, evo: { value: 3 } }],
+    },
+    plagueBolt: {
+        name: "Plague Bolt",
+        description: "Attacks Poison the target and the units next to it (Poison 1).",
+        evoDescription: "Attacks Poison the target and the units next to it (Poison 2).",
+        trigger: "onAttack",
+        actions: [{ effect: "status", status: "poison", target: "targetAndNeighbors", value: 1, evo: { value: 2 } }],
+    },
+    bloodlust: {
+        name: "Bloodlust",
+        description: "On a kill, 2 random allies gain 3 strength.",
+        evoDescription: "On a kill, 2 random allies gain 4 strength.",
+        trigger: "onKill",
+        actions: [{ effect: "buff", target: "randomAllies", count: 2, value: 3, evo: { value: 4 } }],
+    },
+    hexBrew: {
+        name: "Hex Brew",
+        description: "At the start of its turn, Poisons a random enemy (Poison 2).",
+        evoDescription: "At the start of its turn, Poisons a random enemy (Poison 3).",
+        trigger: "onTurn",
+        actions: [{ effect: "status", status: "poison", target: "randomEnemy", skipTokens: true, value: 2, evo: { value: 3 } }],
+    },
+    finisher: {
+        name: "Finisher",
+        description: "Attacks deal 40% more damage to a Poisoned target.",
+        trigger: "attackModifier",
+        modifier: "vsPoisoned",
+        value: 0.4,
+    },
+    rallyTheHorde: {
+        name: "Rally the Horde",
+        description: "Before battle, 2 random allies gain 4 strength.",
+        evoDescription: "Before battle, 2 random allies gain 6 strength.",
+        trigger: "battleStart",
+        actions: [{ effect: "buff", target: "randomAllies", count: 2, value: 4, evo: { value: 6 } }],
+    },
+    ancestorSpirit: {
+        name: "Ancestor Spirit",
+        ...summonText("ancestor", "takes its place"),
+        trigger: "firstAllyDeath",
+        actions: [{ effect: "summon", target: "self", token: "ancestor", at: "fallenSpot" }],
+    },
+
+    // ------------------------------------------------------------------ BEAST
+    packHunter: {
+        name: "Pack Hunter",
+        description: "Before battle, gains 1 strength for every other unit in its row.",
+        evoDescription: "Before battle, gains 2 strength for every other unit in its row.",
+        trigger: "battleStart",
+        actions: [{ effect: "buff", target: "self", base: "rowCount", value: 1, evo: { value: 2 } }],
+    },
+    venomTalons: {
+        name: "Venom Talons",
+        description: "Attacks Poison the target (Poison 1).",
+        evoDescription: "Attacks Poison the target (Poison 2).",
+        trigger: "onAttack",
+        actions: [{ effect: "status", status: "poison", target: "target", value: 1, evo: { value: 2 } }],
+    },
+    packFury: {
+        name: "Pack Fury",
+        description: "Attacks deal 10% more damage for every other unit in its row.",
+        trigger: "attackModifier",
+        modifier: "perRowUnit",
+        value: 0.1,
+    },
+    chestBeat: {
+        name: "Chest Beat",
+        description: "Taunts.",
         trigger: "battleStart",
         actions: [{ effect: "status", status: "taunt", target: "self", value: 1 }],
     },
-    crystalWard: {
-        name: "Crystal Ward",
-        description: "Every 3rd turn, shields all allies.",
-        evoDescription: "Every 2nd turn, shields all allies.",
+    denMother: {
+        name: "Den Mother",
+        description: "At the start of its turn, heals 2 random units in its row for 6% of their health.",
         trigger: "onTurn",
-        every: 3,
-        actions: [{ effect: "status", status: "shield", target: "allAllies", value: 1 }],
-        evo: { every: 2 },
-    },
-    radiance: {
-        name: "Radiance",
-        description: "Every 2nd turn, shields the weakest ally.",
-        evoDescription: "Every turn, shields the weakest ally.",
-        trigger: "onTurn",
-        every: 2,
-        actions: [{ effect: "status", status: "shield", target: "weakestAlly", value: 1 }],
-        evo: { every: 1 },
-    },
-    reassemble: {
-        name: "Reassemble",
-        description: "Returns once with a third of its health.",
-        evoDescription: "Returns once with 60% of its health.",
-        trigger: "battleStart",
-        actions: [{ effect: "status", status: "revive", target: "self", value: 0.33 }],
-        evo: { value: 0.6 },
-    },
-
-    // --- Extra damage on an attack ---
-    stabThrough: {
-        name: "Stab Through",
-        description: "Also hits the enemy behind the target for half damage.",
-        evoDescription: "Also hits the enemy behind the target for 80% damage.",
-        trigger: "onAttack",
-        actions: [{ effect: "damage", target: "behindTarget", base: "strength", value: 0.5 }],
-        evo: { value: 0.8 },
-    },
-    bomb: {
-        name: "Bomb",
-        description: "Hits enemies next to the target for half damage.",
-        evoDescription: "Hits enemies next to the target for 75% damage.",
-        trigger: "onAttack",
-        actions: [{ effect: "damage", target: "aroundTarget", radius: 1, skipCenter: true, base: "strength", value: 0.5 }],
-        evo: { value: 0.75 },
-    },
-    bloodMagic: {
-        name: "Blood Magic",
-        description: "Pays 5% of its health to hit enemies next to the target for 75% damage.",
-        trigger: "onAttack",
-        actions: [
-            { effect: "damage", target: "self", base: "maxHp", value: 0.05 },
-            { effect: "damage", target: "aroundTarget", radius: 1, skipCenter: true, base: "strength", value: 0.75 },
-        ],
-    },
-    chainLightning: {
-        name: "Chain Lightning",
-        description: "Also hits 2 random enemies for 40% damage.",
-        evoDescription: "Also hits 3 random enemies for 40% damage.",
-        trigger: "onAttack",
-        actions: [{ effect: "damage", target: "randomEnemy", count: 2, base: "strength", value: 0.4 }],
-        evo: { count: 3 },
-    },
-    fireBreath: {
-        name: "Fire Breath",
-        description: "Hits enemies next to the target for half damage and burns them (poison 2).",
-        evoDescription: "Hits enemies up to 2 places from the target for half damage and burns them (poison 2).",
-        trigger: "onAttack",
-        actions: [
-            { effect: "damage", target: "aroundTarget", radius: 1, skipCenter: true, base: "strength", value: 0.5 },
-            { effect: "status", status: "poison", target: "previous", value: 2, stack: true },
-        ],
-        evo: { radius: 2 },
-    },
-    poisonShot: {
-        name: "Rot Arrow",
-        description: "Attacks poison the target (poison 2).",
-        evoDescription: "Attacks poison the target (poison 3).",
-        trigger: "onAttack",
-        actions: [{ effect: "status", status: "poison", target: "target", value: 2, stack: true }],
-        evo: { value: 3 },
-    },
-    lifeDrain: {
-        name: "Life Drain",
-        description: "Heals for half the damage dealt.",
-        evoDescription: "Heals for 80% of the damage dealt.",
-        trigger: "onAttack",
-        actions: [{ effect: "heal", target: "self", base: "damage", value: 0.5 }],
-        evo: { value: 0.8 },
-    },
-    wither: {
-        name: "Wither",
-        description: "Attacks permanently lower the target's strength by 2.",
-        evoDescription: "Attacks permanently lower the target's strength by 4.",
-        trigger: "onAttack",
-        actions: [{ effect: "buff", stat: "strength", target: "target", value: -2 }],
-        evo: { value: -4 },
-    },
-    frenzy: {
-        name: "Frenzy",
-        description: "Gains 1 strength with every attack.",
-        evoDescription: "Gains 2 strength with every attack.",
-        trigger: "onAttack",
-        actions: [{ effect: "buff", stat: "strength", target: "self", value: 1 }],
-        evo: { value: 2 },
-    },
-    entangle: {
-        name: "Entangle",
-        description: "Every 2nd attack stuns the target for a turn.",
-        trigger: "onAttack",
-        every: 2,
-        actions: [{ effect: "status", status: "stun", target: "target", value: 1 }],
-    },
-    berserk: {
-        name: "Berserk",
-        description: "Attacks twice every turn.",
-        evoDescription: "Attacks three times every turn.",
-        trigger: "battleStart",
-        // Every stack of the berserk status = 1 extra attack per turn (see takeTurn)
-        actions: [{ effect: "status", status: "berserk", target: "self", value: 1 }],
-        evo: { value: 2 },
-    },
-    push: {
-        name: "Push",
-        description: "Pushes the target to the other row.",
-        trigger: "onAttack",
-        actions: [{ effect: "push", target: "target" }],
-    },
-
-    // --- Before the battle ---
-    backstab: {
-        name: "Backstab",
-        description: "Before battle, hits a random backline enemy for half strength.",
-        evoDescription: "Before battle, hits a random backline enemy for full strength.",
-        trigger: "battleStart",
-        actions: [{ effect: "damage", target: "randomEnemyBack", base: "strength", value: 0.5 }],
-        evo: { value: 1 },
-    },
-    ambush: {
-        name: "Ambush",
-        description: "Before battle, hits 2 random backline enemies for 40% strength.",
-        evoDescription: "Before battle, hits 2 random backline enemies for 60% strength.",
-        trigger: "battleStart",
-        actions: [{ effect: "damage", target: "randomEnemyBack", count: 2, base: "strength", value: 0.4 }],
-        evo: { value: 0.6 },
-    },
-    suckerpunch: {
-        name: "Suckerpunch",
-        description: "Before battle, hits a random frontline enemy for half strength.",
-        evoDescription: "Before battle, hits a random frontline enemy for full strength.",
-        trigger: "battleStart",
-        actions: [{ effect: "damage", target: "randomEnemyFront", base: "strength", value: 0.5 }],
-        evo: { value: 1 },
-    },
-    volley: {
-        name: "Volley",
-        description: "Before battle, hits a random enemy for half strength.",
-        evoDescription: "Before battle, hits 2 random enemies for half strength.",
-        trigger: "battleStart",
-        actions: [{ effect: "damage", target: "randomEnemy", base: "strength", value: 0.5 }],
-        evo: { count: 2 },
+        actions: [{ effect: "heal", target: "randomInOwnRow", count: 2, base: "targetMaxHp", value: 0.06 }],
     },
     venomPounce: {
         name: "Venom Pounce",
-        description: "Before battle, hits a random backline enemy for half strength and poisons it (poison 3).",
+        description: "Before battle, hits a random backline enemy for 50% strength and Poisons it (Poison 3).",
+        evoDescription: "Before battle, hits a random backline enemy for 50% strength and Poisons it (Poison 4).",
         trigger: "battleStart",
         actions: [
             { effect: "damage", target: "randomEnemyBack", base: "strength", value: 0.5 },
-            { effect: "status", status: "poison", target: "previous", value: 3, stack: true },
+            { effect: "status", status: "poison", target: "previous", value: 3, evo: { value: 4 } },
         ],
     },
-    plague: {
-        name: "Plague",
-        description: "Before battle, poisons all enemies (poison 2).",
-        evoDescription: "Before battle, poisons all enemies (poison 3).",
+    packLeader: {
+        name: "Pack Leader",
+        description: "Before battle, 2 random other units in its row gain 3 strength.",
+        evoDescription: "Before battle, 2 random other units in its row gain 5 strength.",
         trigger: "battleStart",
-        actions: [{ effect: "status", status: "poison", target: "allEnemies", value: 2, stack: true }],
-        evo: { value: 3 },
+        actions: [{ effect: "buff", target: "randomOthersInOwnRow", count: 2, value: 3, evo: { value: 5 } }],
     },
-    flying: {
-        name: "Flying",
-        description: "Attacks the enemy backline, even while its frontline still stands.",
-        trigger: "battleStart",
-        actions: [{ effect: "status", status: "flying", target: "self", value: 1 }],
+    callThePack: {
+        name: "Call the Pack",
+        ...summonText("wolfPup", "takes its place, and one in every other free place of that row"),
+        trigger: "firstAllyDeath",
+        actions: [{ effect: "summon", target: "self", token: "wolfPup", at: "fallenRow" }],
     },
 
-    // --- Buffs and debuffs ---
-    warCry: {
-        name: "War Cry",
-        description: "Before battle, allies of the same race gain 3 strength.",
-        evoDescription: "Before battle, allies of the same race gain 5 strength.",
-        trigger: "battleStart",
-        actions: [{ effect: "buff", stat: "strength", target: "alliesOfRace", value: 3 }],
-        evo: { value: 5 },
+    // ------------------------------------------------------------------ UNDEAD
+    boneReturn: {
+        name: "Bone Return",
+        description: "When it falls, a Skeleton (minion, 6) takes its place.",
+        evoDescription: "When it falls, an evolved Skeleton (12) takes its place.",
+        trigger: "ownDeath",
+        actions: [{ effect: "summon", target: "self", token: "skeleton", at: "ownSpot" }],
     },
-    warDrums: {
-        name: "War Drums",
-        description: "Before battle, all allies gain 2 strength.",
-        evoDescription: "Before battle, all allies gain 4 strength.",
-        trigger: "battleStart",
-        actions: [{ effect: "buff", stat: "strength", target: "allAllies", value: 2 }],
-        evo: { value: 4 },
+    graveArrow: {
+        name: "Grave Arrow",
+        description: "On a kill, raises a Skeleton (minion, 6) in a free place.",
+        evoDescription: "On a kill, raises an evolved Skeleton (12) in a free place.",
+        trigger: "onKill",
+        actions: [{ effect: "summon", target: "self", token: "skeleton", at: "free" }],
     },
-    packHunter: {
-        name: "Pack Hunter",
-        description: "Before battle, gains 2 strength for every other ally of the same race.",
-        evoDescription: "Before battle, gains 3 strength for every other ally of the same race.",
-        trigger: "battleStart",
-        actions: [{ effect: "buff", stat: "strength", target: "self", base: "raceCount", value: 2 }],
-        evo: { value: 3 },
-    },
-    runeOfPower: {
-        name: "Rune of Power",
-        description: "Before battle, a random ally gains 4 strength.",
-        evoDescription: "Before battle, 2 random allies gain 4 strength.",
-        trigger: "battleStart",
-        actions: [{ effect: "buff", stat: "strength", target: "randomAlly", value: 4 }],
-        evo: { count: 2 },
-    },
-    dreadPresence: {
-        name: "Dread Presence",
-        description: "Before battle, all enemies lose 3 strength.",
-        evoDescription: "Before battle, all enemies lose 5 strength.",
-        trigger: "battleStart",
-        actions: [{ effect: "buff", stat: "strength", target: "allEnemies", value: -3 }],
-        evo: { value: -5 },
-    },
-    hex: {
-        name: "Hex",
-        description: "When an ally dies, allies of the same race gain 2 strength.",
-        evoDescription: "When an ally dies, allies of the same race gain 3 strength.",
+    raiseDead: {
+        name: "Raise Dead",
+        description: "Every 2nd ally that falls raises a Skeleton (minion, 6) in a free place.",
+        evoDescription: "Every 2nd ally that falls raises an evolved Skeleton (12) in a free place.",
         trigger: "allyDeath",
-        actions: [{ effect: "buff", stat: "strength", target: "alliesOfRace", value: 2 }],
-        evo: { value: 3 },
-    },
-
-    // --- Reactions ---
-    rage: {
-        name: "Rage",
-        description: "Gains 2 strength when hit.",
-        evoDescription: "Gains 3 strength when hit.",
-        trigger: "onHit",
-        actions: [{ effect: "buff", stat: "strength", target: "self", value: 2 }],
-        evo: { value: 3 },
-    },
-    thorns: {
-        name: "Thorns",
-        description: "Reflects 30% of the damage it takes.",
-        evoDescription: "Reflects 50% of the damage it takes.",
-        trigger: "onHit",
-        actions: [{ effect: "damage", target: "attacker", base: "damage", value: 0.3 }],
-        evo: { value: 0.5 },
-    },
-    riposte: {
-        name: "Riposte",
-        description: "When hit, strikes back for half strength.",
-        evoDescription: "When hit, strikes back for 80% strength.",
-        trigger: "onHit",
-        actions: [{ effect: "damage", target: "attacker", base: "strength", value: 0.5 }],
-        evo: { value: 0.8 },
-    },
-
-    // --- Healing ---
-    bless: {
-        name: "Bless",
-        description: "Every 2nd turn, heals the weakest ally for 20%.",
-        evoDescription: "Every 2nd turn, heals the weakest ally for 30%.",
-        trigger: "onTurn",
         every: 2,
-        actions: [{ effect: "heal", target: "weakestAlly", base: "targetMaxHp", value: 0.2 }],
-        evo: { value: 0.3 },
+        actions: [{ effect: "summon", target: "self", token: "skeleton", at: "free" }],
     },
-    purify: {
-        name: "Purify",
-        description: "Every 2nd turn, heals the weakest ally for 15% and removes its poison.",
-        evoDescription: "Every turn, heals the weakest ally for 15% and removes its poison.",
-        trigger: "onTurn",
-        every: 2,
-        actions: [
-            { effect: "heal", target: "weakestAlly", base: "targetMaxHp", value: 0.15 },
-            { effect: "status", status: "poison", target: "previous", value: 0 },
-        ],
-        evo: { every: 1 },
+    wither: {
+        name: "Wither",
+        description: "Attacks Weaken the target (Weaken 1).",
+        evoDescription: "Attacks Weaken the target (Weaken 2).",
+        trigger: "onAttack",
+        actions: [{ effect: "status", status: "weaken", target: "target", value: 1, evo: { value: 2 } }],
     },
-    regenerate: {
-        name: "Regenerate",
-        description: "Each turn, allies of the same race heal 5%.",
-        evoDescription: "Each turn, allies of the same race heal 10%.",
-        trigger: "onTurn",
-        actions: [{ effect: "heal", target: "alliesOfRace", base: "targetMaxHp", value: 0.05 }],
-        evo: { value: 0.1 },
+    curse: {
+        name: "Curse",
+        description: "Before battle, Weakens 2 random enemies (Weaken 2).",
+        evoDescription: "Before battle, Weakens 2 random enemies (Weaken 3).",
+        trigger: "battleStart",
+        actions: [{ effect: "status", status: "weaken", target: "randomEnemy", count: 2, value: 2, evo: { value: 3 } }],
     },
-    repair: {
-        name: "Repair",
-        description: "Every 2nd turn, heals the frontline for 10%.",
-        evoDescription: "Every 2nd turn, heals the frontline for 20%.",
-        trigger: "onTurn",
-        every: 2,
-        actions: [{ effect: "heal", target: "frontAllies", base: "targetMaxHp", value: 0.1 }],
-        evo: { value: 0.2 },
+    preyOnTheWeak: {
+        name: "Prey on the Weak",
+        description: "Attacks deal 40% more damage to a Weakened target.",
+        trigger: "attackModifier",
+        modifier: "vsWeakened",
+        value: 0.4,
     },
     soulHarvest: {
         name: "Soul Harvest",
-        description: "Heals 10% whenever any unit dies.",
-        evoDescription: "Heals 20% whenever any unit dies.",
-        trigger: "anyDeath",
-        actions: [{ effect: "heal", target: "self", base: "maxHp", value: 0.1 }],
-        evo: { value: 0.2 },
-    },
-    wildRage: {
-        name: "Wild Rage",
-        description: "Heals 20% on a kill.",
-        evoDescription: "Heals 35% on a kill.",
+        description: "On a kill, heals 6% and gains 2 strength.",
+        evoDescription: "On a kill, heals 6% and gains 3 strength.",
         trigger: "onKill",
-        actions: [{ effect: "heal", target: "self", base: "maxHp", value: 0.2 }],
-        evo: { value: 0.35 },
+        actions: [
+            { effect: "heal", target: "self", base: "maxHp", value: 0.06 },
+            { effect: "buff", target: "self", value: 2, evo: { value: 3 } },
+        ],
+    },
+    boneColossus: {
+        name: "Bone Colossus",
+        ...summonText("boneColossus", "takes its place"),
+        trigger: "firstAllyDeath",
+        actions: [{ effect: "summon", target: "self", token: "boneColossus", at: "fallenSpot" }],
     },
 
-    // --- Summons ---
-    summonMilitia: summonSkill("Call Militia", "militia"),
-    summonSpirit: summonSkill("Ancestor Spirit", "ancestor"),
-    summonPups: summonSkill("Call the Pack", "wolfPup", 2),
-    summonSkeletons: summonSkill("Raise Skeletons", "skeleton", 2),
-    summonSprite: summonSkill("Fey Sprite", "sprite"),
-    summonGolem: summonSkill("Stone Golem", "golem"),
-    raise: {
-        name: "Raise Dead",
-        description: "Every 2nd death on the battlefield raises a Skeleton.",
-        evoDescription: "Every death on the battlefield raises a Skeleton.",
-        trigger: "anyDeath",
-        every: 2,
-        actions: [{ effect: "summon", target: "self", token: "skeleton" }],
-        evo: { every: 1 },
+    // ------------------------------------------------------------------ DRAGON
+    scorchingScales: {
+        name: "Scorching Scales",
+        description: "When an attack hits it, Burns the attacker (Burn 1).",
+        evoDescription: "When an attack hits it, Burns the attacker (Burn 2).",
+        trigger: "onHit",
+        actions: [{ effect: "status", status: "burn", target: "attacker", value: 1, evo: { value: 2 } }],
     },
-}
-
-function summonSkill(name, token, count = 1) {
-    const describe = n => `Before battle, summons ${n === 1 ? "a" : n} ${n === 1 ? TOKENS[token].name : TOKENS[token].plural}.`
-    return {
-        name,
-        description: describe(count),
-        evoDescription: describe(count + 1),
+    venomBreath: {
+        name: "Venom Breath",
+        description: "Attacks Poison the target (Poison 1).",
+        evoDescription: "Attacks Poison the target (Poison 2).",
+        trigger: "onAttack",
+        actions: [{ effect: "status", status: "poison", target: "target", value: 1, evo: { value: 2 } }],
+    },
+    fireBreath: {
+        name: "Fire Breath",
+        description: "Attacks Burn the target (Burn 2).",
+        evoDescription: "Attacks Burn the target (Burn 3).",
+        trigger: "onAttack",
+        actions: [{ effect: "status", status: "burn", target: "target", value: 2, evo: { value: 3 } }],
+    },
+    frostRoar: {
+        name: "Frost Roar",
+        description: "Before battle, Dazes a random enemy (Daze 1).",
+        evoDescription: "Before battle, Dazes a random enemy (Daze 2).",
         trigger: "battleStart",
-        actions: [{ effect: "summon", target: "self", token, count }],
-        evo: { count: count + 1 },
-    }
+        actions: [{ effect: "status", status: "daze", target: "randomEnemy", skipTokens: true, value: 1, evo: { value: 2 } }],
+    },
+    elementalAttunement: {
+        name: "Elemental Attunement",
+        description: "At the start of its turn, a random status on an enemy grows by 1.",
+        evoDescription: "At the start of its turn, a random status on an enemy grows by 2.",
+        trigger: "onTurn",
+        actions: [{ effect: "intensify", target: "enemyAilment", value: 1, evo: { value: 2 } }],
+    },
+    shadowBreath: {
+        name: "Shadow Breath",
+        description: "Attacks Weaken the target (Weaken 1).",
+        evoDescription: "Attacks Weaken the target (Weaken 2).",
+        trigger: "onAttack",
+        actions: [{ effect: "status", status: "weaken", target: "target", value: 1, evo: { value: 2 } }],
+    },
+    elementalFury: {
+        name: "Elemental Fury",
+        description: "Attacks deal 30% more damage to a target with at least one status.",
+        evoDescription: "Attacks deal 40% more damage to a target with at least one status.",
+        trigger: "attackModifier",
+        modifier: "vsAilment",
+        value: 0.3,
+        evoValue: 0.4,
+    },
+    whelpClutch: {
+        name: "Whelp Clutch",
+        ...summonText("dragonWhelp", "takes its place"),
+        trigger: "firstAllyDeath",
+        actions: [{ effect: "summon", target: "self", token: "dragonWhelp", at: "fallenSpot" }],
+    },
+
+    // ------------------------------------------------------------------ ELF
+    briarSkin: {
+        name: "Briar Skin",
+        description: "Has Thorns 2.",
+        evoDescription: "Has Thorns 3.",
+        trigger: "battleStart",
+        actions: [{ effect: "status", status: "thorns", target: "self", value: 2, evo: { value: 3 } }],
+    },
+    seedShot: {
+        name: "Seed Shot",
+        description: "On a kill, a Thornling (token, 6) grows in a free place.",
+        evoDescription: "On a kill, an evolved Thornling (12) grows in a free place.",
+        trigger: "onKill",
+        actions: [{ effect: "summon", target: "self", token: "thornling", at: "free" }],
+    },
+    overgrowth: {
+        name: "Overgrowth",
+        description: "Before battle, 2 random frontline allies get Thorns 3.",
+        evoDescription: "Before battle, 2 random frontline allies get Thorns 4.",
+        trigger: "battleStart",
+        actions: [{ effect: "status", status: "thorns", target: "randomFrontAllies", count: 2, value: 3, evo: { value: 4 } }],
+    },
+    brambleDance: {
+        name: "Bramble Dance",
+        description: "The first time it drops below 50% health, a Thornling (token, 6) grows in a free place.",
+        evoDescription: "The first time it drops below 50% health, an evolved Thornling (12) grows in a free place.",
+        trigger: "belowHalf",
+        actions: [{ effect: "summon", target: "self", token: "thornling", at: "free" }],
+    },
+    healingLight: {
+        name: "Healing Light",
+        description: "At the start of its turn, heals the weakest ally for 12%.",
+        trigger: "onTurn",
+        actions: [{ effect: "heal", target: "weakestAlly", base: "targetMaxHp", value: 0.12 }],
+    },
+    groveStrike: {
+        name: "Grove Strike",
+        description: "Attacks deal 4 extra damage for every token and minion on its side.",
+        evoDescription: "Attacks deal 5 extra damage for every token and minion on its side.",
+        trigger: "attackModifier",
+        modifier: "perOwnSummon",
+        value: 4,
+        evoValue: 5,
+    },
+    radiance: {
+        name: "Radiance",
+        description: "For every 25% of its health it loses, heals 2 random allies for 18%.",
+        trigger: "quarterHpLost",
+        actions: [{ effect: "heal", target: "randomAllies", count: 2, base: "targetMaxHp", value: 0.18 }],
+    },
+    feyRing: {
+        name: "Fey Ring",
+        description: "When the first ally falls, a Thornling (token, 6) grows in every free frontline place.",
+        evoDescription: "When the first ally falls, an evolved Thornling (12) grows in every free frontline place.",
+        trigger: "firstAllyDeath",
+        actions: [{ effect: "summon", target: "self", token: "thornling", at: "frontline" }],
+    },
+
+    // ------------------------------------------------------------------ DWARF
+    grudge: {
+        name: "Grudge",
+        description: "When an attack hits it, strikes back for 15% strength.",
+        trigger: "onHit",
+        actions: [{ effect: "damage", target: "attacker", base: "strength", value: 0.15 }],
+    },
+    openingShot: {
+        name: "Opening Shot",
+        description: "Before battle, hits a random frontline enemy for 35% strength.",
+        trigger: "battleStart",
+        actions: [{ effect: "damage", target: "randomEnemyFront", base: "strength", value: 0.35 }],
+    },
+    runeOfSpite: {
+        name: "Rune of Spite",
+        description: "Before battle, 2 random frontline allies get Thorns 3.",
+        evoDescription: "Before battle, 2 random frontline allies get Thorns 4.",
+        trigger: "battleStart",
+        actions: [{ effect: "status", status: "thorns", target: "randomFrontAllies", count: 2, value: 3, evo: { value: 4 } }],
+    },
+    lastBrawl: {
+        name: "Last Brawl",
+        description: "When it falls, Dazes the unit that killed it (Daze 2).",
+        evoDescription: "When it falls, Dazes the unit that killed it (Daze 3).",
+        trigger: "ownDeath",
+        actions: [{ effect: "status", status: "daze", target: "killer", value: 2, evo: { value: 3 } }],
+    },
+    forgeWard: {
+        name: "Forge Ward",
+        description: "Before battle, gives a random ally a shield.",
+        evoDescription: "Before battle, gives 2 random allies a shield.",
+        trigger: "battleStart",
+        actions: [{ effect: "status", status: "shield", target: "randomAllies", count: 1, value: 1, evo: { count: 2 } }],
+    },
+    undermine: {
+        name: "Undermine",
+        description: "Before battle, hits a random backline enemy for 40% strength and Dazes it (Daze 1).",
+        trigger: "battleStart",
+        actions: [
+            { effect: "damage", target: "randomEnemyBack", base: "strength", value: 0.4 },
+            { effect: "status", status: "daze", target: "previous", value: 1 },
+        ],
+    },
+    stoneSpikes: {
+        name: "Stone Spikes",
+        description: "When an attack hits it, sends 15% of the damage back to the attacker.",
+        trigger: "onHit",
+        actions: [{ effect: "damage", target: "attacker", base: "damage", value: 0.15 }],
+    },
+    stoneGolem: {
+        name: "Stone Golem",
+        ...summonText("golem", "takes its place"),
+        trigger: "firstAllyDeath",
+        actions: [{ effect: "summon", target: "self", token: "golem", at: "fallenSpot" }],
+    },
+
+    // ------------------------------------------------------------------ SUMMONED UNITS
+    ancestralBlessing: {
+        name: "Ancestral Blessing",
+        description: "When it falls, 2 random allies gain 3 strength.",
+        evoDescription: "When it falls, 2 random allies gain 5 strength.",
+        trigger: "ownDeath",
+        actions: [{ effect: "buff", target: "randomAllies", count: 2, value: 3, evo: { value: 5 } }],
+    },
+    elementalSpark: {
+        name: "Elemental Spark",
+        description: "Attacks give the target a random status: Poison, Burn, Weaken or Daze 1.",
+        evoDescription: "Attacks give the target a random status: Poison, Burn, Weaken or Daze 2.",
+        trigger: "onAttack",
+        actions: [{ effect: "randomAilment", target: "target", value: 1, evo: { value: 2 } }],
+    },
+    thornHide: {
+        name: "Thorn Hide",
+        description: "Has Thorns 2.",
+        trigger: "battleStart",
+        actions: [{ effect: "status", status: "thorns", target: "self", value: 2 }],
+    },
+    guard: {
+        name: "Guard",
+        description: "Taunts.",
+        trigger: "battleStart",
+        actions: [{ effect: "status", status: "taunt", target: "self", value: 1 }],
+    },
 }
 
 // Character id -> skill(s). An array combines skills.
 export const characterSkills = {
-    // Human: discipline and shields
-    1: "shieldWall",
-    2: "stabThrough",
-    3: "bomb",
-    4: "bless",
-    5: "backstab",
-    6: "defender",
-    7: "suckerpunch",
-    8: "summonMilitia",
-    // Orc: rage
-    9: "rage",
-    10: "frenzy",
-    11: "bloodMagic",
-    12: "hex",
-    13: "ambush",
-    14: "warCry",
-    15: "wildRage",
-    16: "summonSpirit",
-    // Beast: the pack
+    // Human: area of effect, burn
+    1: "cleave",
+    2: "fireArrow",
+    3: "fireball",
+    4: "purifyingFlame",
+    5: "exploit",
+    6: "sweep",
+    7: "whirlwind",
+    8: "callMilitia",
+    // Orc: rally, poison
+    9: "warShout",
+    10: "poisonArrow",
+    11: "plagueBolt",
+    12: "hexBrew",
+    13: "finisher",
+    14: "rallyTheHorde",
+    15: "bloodlust",
+    16: "ancestorSpirit",
+    // Beast: the pack, venom
     17: "packHunter",
-    18: "flying",
-    19: "chainLightning",
-    20: "regenerate",
+    18: "venomTalons",
+    19: "packFury",
+    20: "denMother",
     21: "venomPounce",
-    22: "thorns",
-    23: "taunt",
-    24: "summonPups",
-    // Undead: death and rising again
-    25: "reassemble",
-    26: "poisonShot",
-    27: "raise",
-    28: "plague",
-    29: "lifeDrain",
+    22: "packLeader",
+    23: "chestBeat",
+    24: "callThePack",
+    // Undead: rising again, weaken
+    25: "boneReturn",
+    26: "graveArrow",
+    27: "raiseDead",
+    28: "curse",
+    29: "preyOnTheWeak",
     30: "soulHarvest",
     31: "wither",
-    32: "summonSkeletons",
-    // Dragon: elemental power
-    33: "taunt",
-    34: ["flying", "stabThrough"],
+    32: "boneColossus",
+    // Dragon: elemental breath, rivalry
+    33: "scorchingScales",
+    34: "venomBreath",
     35: "fireBreath",
-    36: "crystalWard",
-    37: "ambush",
-    38: "dreadPresence",
-    39: "push",
-    40: "warDrums",
-    // Elf: precision and fey
-    41: "riposte",
-    42: "volley",
-    43: "entangle",
-    44: "purify",
-    45: "venomPounce",
+    36: "elementalAttunement",
+    37: "shadowBreath",
+    38: "elementalFury",
+    39: "frostRoar",
+    40: "whelpClutch",
+    // Elf: thorn tokens, healing
+    41: "briarSkin",
+    42: "seedShot",
+    43: "overgrowth",
+    44: "healingLight",
+    45: "groveStrike",
     46: "radiance",
-    47: "push",
-    48: "summonSprite",
-    // Dwarf: armour and runes
-    49: "taunt",
-    50: "stabThrough",
-    51: "runeOfPower",
-    52: "repair",
-    53: "backstab",
-    54: "thorns",
-    55: "bomb",
-    56: "summonGolem",
+    47: "brambleDance",
+    48: "feyRing",
+    // Dwarf: retaliation, daze
+    49: "grudge",
+    50: "openingShot",
+    51: "runeOfSpite",
+    52: "forgeWard",
+    53: "undermine",
+    54: "stoneSpikes",
+    55: "lastBrawl",
+    56: "stoneGolem",
 }
 
 // The skill ids of a character (always an array)

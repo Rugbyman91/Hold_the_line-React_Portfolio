@@ -27,6 +27,20 @@ export function useBattle(boardRef) {
     const [result, setResult] = useState(null)
     const speed = useRef(1) // multiplier for all waits: 1 = normal, 0.5 = twice as fast
 
+    // Pausing: the battle loop waits at the next step until it is resumed
+    const [paused, setPausedState] = useState(false)
+    const pausedRef = useRef(false)
+    const resumeWaiters = useRef([])
+
+    function setPaused(value) {
+        pausedRef.current = value
+        setPausedState(value)
+        if (!value) {
+            resumeWaiters.current.forEach(resume => resume())
+            resumeWaiters.current = []
+        }
+    }
+
     const finishBattle = useEffectEvent(outcome => {
         if (outcome === "lose") {
             setResult("lost")
@@ -40,21 +54,31 @@ export function useBattle(boardRef) {
 
     useEffect(() => {
         let cancelled = false
+        const waiters = resumeWaiters.current
+
+        const untilResumed = () => (pausedRef.current
+            ? new Promise(resume => resumeWaiters.current.push(resume))
+            : Promise.resolve())
 
         async function fight() {
             await sleep(START_DELAY)
+            await untilResumed()
             if (cancelled) return
 
             const outcome = await runBattle({
                 teams: setup.teams,
                 animate: async events => {
                     for (const event of events) {
+                        await untilResumed()
                         if (cancelled) return
                         await playEvent(event, boardRef, speed)
                     }
                 },
                 onUpdate: setTeams,
-                pause: () => sleep(PAUSE_BETWEEN_TURNS * speed.current),
+                pause: async () => {
+                    await sleep(PAUSE_BETWEEN_TURNS * speed.current)
+                    await untilResumed()
+                },
                 isCancelled: () => cancelled,
             })
 
@@ -64,6 +88,8 @@ export function useBattle(boardRef) {
         fight()
         return () => {
             cancelled = true
+            // let a paused battle loop run out, so it notices it was cancelled
+            waiters.forEach(resume => resume())
         }
     }, [setup, boardRef])
 
@@ -82,5 +108,7 @@ export function useBattle(boardRef) {
         enemyFaction,
         speed: speedMultiplier,
         setSpeed,
+        paused,
+        setPaused,
     }
 }

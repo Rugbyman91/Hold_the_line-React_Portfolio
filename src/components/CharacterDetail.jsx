@@ -1,46 +1,85 @@
 import { getCharacterById, getEvoCharacterById } from '../data/characters'
-import { SKILLS, skillsOf } from '../game/skills/skills'
+import { factionStyles } from '../data/factionStyles'
+import { SKILLS, TOKENS, skillsOf } from '../game/skills/skills'
+import { STATUSES, STACKING_STATUSES } from '../game/skills/statuses'
+import { keywordsIn } from '../game/skills/keywords'
+import KeywordText, { KeywordBoxes } from './KeywordText'
+import StatusChip from './StatusChip'
 import './CharacterDetail.css'
 
 const MERGE_COUNT = 3 // copies needed to evolve (see checkUpgrade)
 
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
 
-// Large foil card with the detail picture, and the unit's stats next to it.
-// A base unit also shows what it evolves into.
-export default function CharacterDetail({ unit }) {
-    const evolution = unit.evolved ? null : getEvoCharacterById(unit.id)
-    const base = unit.evolved ? getCharacterById(unit.id) : null
-    const skills = skillsOf(unit.id).map(id => SKILLS[id])
+// Summoned tokens have no art yet: their faction's icon on the faction's colours
+function TokenPicture({ race }) {
+    const style = factionStyles[race]
+    return (
+        <div className="detail-token-art" style={{ "--cloth-top": style.cloth[0], "--cloth-bottom": style.cloth[1] }}>
+            <span style={{ background: style.accent, maskImage: `url("${style.icon}")`, WebkitMaskImage: `url("${style.icon}")` }} />
+        </div>
+    )
+}
+
+// Large foil card with the detail picture, and the unit's stats and skills next to it.
+// Outside a battle a base unit also shows what it evolves into; during a battle (inBattle)
+// it shows the unit as it is right now: current health, strength and statuses.
+export default function CharacterDetail({ unit, inBattle = false }) {
+    const token = unit.isToken ? TOKENS[unit.tokenId] : null
+    const skillIds = token ? token.skills ?? [] : skillsOf(unit.id)
+    const skills = skillIds.map(id => SKILLS[id])
+    const skillText = skill => (unit.evolved ? skill.evoDescription ?? skill.description : skill.description)
+    const keywords = keywordsIn(...skills.flatMap(skill => [skillText(skill), !unit.evolved && skill.evoDescription]))
+
+    const evolution = !inBattle && !token && !unit.evolved ? getEvoCharacterById(unit.id) : null
+    const base = !inBattle && !token && unit.evolved ? getCharacterById(unit.id) : null
+    const statuses = inBattle && unit.status ? STATUSES.filter(status => unit.status[status.key] > 0) : []
+    const hurt = inBattle && unit.maxHp && unit.hp < unit.maxHp
 
     return (
         <div className="character-detail" onClick={event => event.stopPropagation()}>
             <div className={`detail-card ${unit.evolved ? "is-evolved" : ""}`}>
                 <div className="detail-card-face">
                     <div className="detail-card-name">{unit.name}</div>
-                    <img src={unit.detailImage} alt={unit.name} />
+                    {token ? <TokenPicture race={unit.race} /> : <img src={unit.detailImage} alt={unit.name} />}
                     <div className="detail-card-sheen" aria-hidden="true" />
                 </div>
             </div>
 
             <div className="detail-info">
-                <span className="ribbon">{capitalize(unit.race)} · {capitalize(unit.class)}</span>
+                <span className="ribbon">{capitalize(unit.race)} · {token ? "Summoned" : capitalize(unit.class)}</span>
 
                 <dl className="detail-stats panel-wood">
-                    <div><dt>Health</dt><dd className="detail-hp">{unit.hp}</dd></div>
+                    <div>
+                        <dt>Health</dt>
+                        <dd className="detail-hp">{unit.hp}{hurt && <span className="detail-max"> / {unit.maxHp}</span>}</dd>
+                    </div>
                     <div><dt>Strength</dt><dd className="detail-strength">{unit.strength}</dd></div>
-                    <div><dt>Sells for</dt><dd className="detail-gold">{unit.sellValue} gold</dd></div>
+                    {!inBattle && <div><dt>Sells for</dt><dd className="detail-gold">{unit.sellValue} gold</dd></div>}
                 </dl>
+
+                {statuses.length > 0 && (
+                    <div className="detail-statuses panel-slate">
+                        {statuses.map(status => (
+                            <span key={status.key} className="detail-status">
+                                <StatusChip status={status} />
+                                {status.label}
+                                {STACKING_STATUSES.includes(status.key) && unit.status[status.key] > 1 && ` ×${unit.status[status.key]}`}
+                            </span>
+                        ))}
+                    </div>
+                )}
 
                 {skills.map(skill => (
                     <div key={skill.name} className="detail-skill panel-wood">
                         <h3>{skill.name}</h3>
-                        <p>{unit.evolved ? skill.evoDescription ?? skill.description : skill.description}</p>
+                        <p><KeywordText text={skillText(skill)} /></p>
                         {!unit.evolved && skill.evoDescription && (
-                            <p className="detail-skill-evo"><strong>Evolved:</strong> {skill.evoDescription}</p>
+                            <p className="detail-skill-evo"><strong>Evolved:</strong> <KeywordText text={skill.evoDescription} /></p>
                         )}
                     </div>
                 ))}
+                <KeywordBoxes keywords={keywords} />
 
                 {evolution && (
                     <div className="detail-evolution panel-slate">

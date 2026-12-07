@@ -51,20 +51,35 @@ function StatusChips({ status }) {
 // Every slot carries data-index/data-source, used by the battle animations.
 // A filled slot is a foil card: navy frame for normal units, gold for evolved ones;
 // enemy cards get a terracotta name band.
+// With onInspect (battle) a filled slot can only be tapped, to look at the unit.
 export default function CharacterSlot({
-    unit, index, source, showPrice = false, isSelected = false, socketIcon = false, onTap, onDragStart, onDrop,
+    unit, index, source, showPrice = false, isSelected = false, socketIcon = false, onTap, onDragStart, onDrop, onInspect,
 }) {
     const interactive = Boolean(onTap)
+    const inspectable = !interactive && Boolean(onInspect) && Boolean(unit)
     const className = [
         "character-slot",
         unit ? "is-filled" : "is-empty",
         unit && (unit.evolved ? "is-evolved" : "is-normal"),
         source === "enemy" && "is-enemy",
-        interactive && "is-interactive",
+        (interactive || inspectable) && "is-interactive",
         isSelected && "is-selected",
     ].filter(Boolean).join(" ")
 
-    const interactiveProps = interactive && {
+    const inspectProps = inspectable && {
+        role: "button",
+        tabIndex: 0,
+        "aria-label": `Inspect ${unit.name}`,
+        onClick: () => onInspect(index, source),
+        onKeyDown: event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault()
+                onInspect(index, source)
+            }
+        },
+    }
+
+    const interactiveProps = interactive ? {
         role: "button",
         tabIndex: 0,
         "aria-pressed": isSelected,
@@ -82,7 +97,7 @@ export default function CharacterSlot({
             event.stopPropagation()
             onDrop(index, source)
         },
-    }
+    } : inspectProps
 
     return (
         <div className={className} data-index={index} data-source={source} {...interactiveProps}>

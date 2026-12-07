@@ -7,6 +7,7 @@ import CharacterSlot from "./CharacterSlot"
 import CharacterDetail from "./CharacterDetail"
 import StatusChip from "./StatusChip"
 import Overlay from "./Overlay"
+import KeywordText from "./KeywordText"
 import "./Glossary.css"
 
 const CHAPTERS = [
@@ -47,15 +48,36 @@ for (const token of Object.values(TOKENS)) {
     for (const id of token.skills ?? []) (usersOfSkill[id] ??= []).push(`${token.name} (summoned)`)
 }
 
-// Which skill summons each token
+// Which skills summon each token
 const summonedBy = {}
-for (const skill of Object.values(SKILLS)) {
+for (const [id, skill] of Object.entries(SKILLS)) {
     for (const action of skill.actions) {
-        if (action.effect === "summon") (summonedBy[action.token] ??= []).push(skill.name)
+        if (action.effect === "summon") (summonedBy[action.token] ??= []).push(id)
     }
 }
 
+// Which factions use each skill. A token's skill counts for the token's own race,
+// or (for tokens that take their summoner's race) for the factions that summon it.
+const factionsOfSkill = {}
+for (const character of baseCharacters) {
+    for (const id of [].concat(characterSkills[character.id] ?? [])) {
+        (factionsOfSkill[id] ??= new Set()).add(character.race)
+    }
+}
+for (const [tokenId, token] of Object.entries(TOKENS)) {
+    const races = token.race
+        ? [token.race]
+        : (summonedBy[tokenId] ?? []).flatMap(skillId => [...(factionsOfSkill[skillId] ?? [])])
+    for (const id of token.skills ?? []) {
+        for (const race of races) (factionsOfSkill[id] ??= new Set()).add(race)
+    }
+}
+
+// One faction: that faction's own skill. Several factions (or none yet): a general skill.
 const sortedSkills = Object.entries(SKILLS).sort(([, a], [, b]) => a.name.localeCompare(b.name))
+const factionOf = id => (factionsOfSkill[id]?.size === 1 ? [...factionsOfSkill[id]][0] : null)
+const generalSkills = sortedSkills.filter(([id]) => !factionOf(id))
+const skillsOfFaction = faction => sortedSkills.filter(([id]) => factionOf(id) === faction)
 const evolvedOf = Object.fromEntries(evolutionCharacters.map(c => [c.id, c]))
 
 // The glossary: every unit (base + evolved, tap for details) and every skill, status and token.
@@ -149,29 +171,58 @@ function UnitsChapter({ onSelect }) {
     )
 }
 
+function SkillCards({ skills }) {
+    return (
+        <div className="glossary-skills">
+            {skills.map(([id, skill]) => (
+                <article key={id} className="glossary-skill">
+                    <header>
+                        <h3>{skill.name}</h3>
+                        <span className="glossary-trigger">{triggerLabel(skill)}</span>
+                    </header>
+                    <p><KeywordText text={skill.description} explain /></p>
+                    {skill.evoDescription && skill.evoDescription !== skill.description && (
+                        <p className="glossary-evo"><strong>Evolved:</strong> <KeywordText text={skill.evoDescription} explain /></p>
+                    )}
+                    <p className="glossary-users">
+                        {usersOfSkill[id] ? usersOfSkill[id].join(" · ") : "No unit has this skill yet."}
+                    </p>
+                </article>
+            ))}
+        </div>
+    )
+}
+
 function SkillsChapter() {
     return (
         <>
+            <p className="glossary-intro">
+                Skills shared by several factions come first, then the skills that belong to one faction.
+                Statuses and summoned units are explained at the bottom.
+            </p>
+
             <section className="glossary-section">
-                <h2 className="ribbon">Skills</h2>
-                <div className="glossary-skills">
-                    {sortedSkills.map(([id, skill]) => (
-                        <article key={id} className="glossary-skill">
-                            <header>
-                                <h3>{skill.name}</h3>
-                                <span className="glossary-trigger">{triggerLabel(skill)}</span>
-                            </header>
-                            <p>{skill.description}</p>
-                            {skill.evoDescription && skill.evoDescription !== skill.description && (
-                                <p className="glossary-evo"><strong>Evolved:</strong> {skill.evoDescription}</p>
-                            )}
-                            <p className="glossary-users">
-                                {usersOfSkill[id] ? usersOfSkill[id].join(" · ") : "No unit has this skill yet."}
-                            </p>
-                        </article>
-                    ))}
-                </div>
+                <h2 className="ribbon">General skills</h2>
+                <SkillCards skills={generalSkills} />
             </section>
+
+            {factions.map(faction => {
+                const skills = skillsOfFaction(faction)
+                if (!skills.length) return null
+                const style = factionStyles[faction]
+                return (
+                    <section key={faction} className="glossary-section">
+                        <h2
+                            className="glossary-faction-title"
+                            style={{ "--cloth-top": style.cloth[0], "--cloth-bottom": style.cloth[1] }}
+                        >
+                            <FactionIcon faction={faction} />
+                            {faction}
+                        </h2>
+                        <SkillCards skills={skills} />
+                    </section>
+                )
+            })}
 
             <section className="glossary-section">
                 <h2 className="ribbon">Statuses</h2>
@@ -199,7 +250,7 @@ function SkillsChapter() {
                             </p>
                             <p>{token.race ? `Always ${token.race}.` : "Takes the race of its summoner."}
                                 {token.skills ? ` Skill: ${token.skills.map(s => SKILLS[s].name).join(", ")}.` : ""}</p>
-                            <p className="glossary-users">Summoned by {summonedBy[id]?.join(", ")}</p>
+                            <p className="glossary-users">Summoned by {summonedBy[id]?.map(skillId => SKILLS[skillId].name).join(", ")}</p>
                         </div>
                     ))}
                 </div>

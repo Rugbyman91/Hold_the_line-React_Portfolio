@@ -119,6 +119,52 @@
 .detail-strength { color: #6fa8e0; }
 .detail-gold { color: var(--c-gold); font-size: clamp(14px, 2.6vh, 16px) !important; }
 
+.detail-max {
+  font-size: 0.7em;
+  color: var(--c-text-dim);
+}
+
+.detail-token-art {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, var(--cloth-top), var(--cloth-bottom));
+}
+
+.detail-token-art span {
+  width: 60%;
+  aspect-ratio: 1;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
+
+/* Statuses during a battle */
+.detail-statuses {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 16px;
+}
+
+.detail-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(12px, 2.2vh, 14px);
+}
+
+.detail-status .status-chip {
+  width: 24px;
+  height: 24px;
+}
+
 .detail-skill {
   width: 100%;
   padding: clamp(8px, 2vh, 14px) 20px;

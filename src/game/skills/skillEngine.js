@@ -256,6 +256,7 @@ function summon(battle, owner, tokenId) {
         team: owner.team,
         evolved: false,
         isToken: true,
+        tokenId,
     }
     initSkills(unit, token.skills ?? [])
     team.push(unit)

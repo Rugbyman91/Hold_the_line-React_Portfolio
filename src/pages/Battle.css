@@ -30,20 +30,37 @@
 .battle-ribbon--enemy { top: calc(var(--space) * 2 + 4px); }
 .battle-ribbon--team { bottom: calc(var(--space) * 2 + 4px); }
 
-.battle-speed {
+.battle-controls {
   position: absolute;
   top: calc(var(--space) * 2);
   right: clamp(14px, 3vw, 34px);
   z-index: 1;
 
   display: flex;
+  gap: 12px;
+}
+
+.battle-speed {
+  display: flex;
   gap: 6px;
 }
 
-.battle-speed .forged--chip {
+.battle-controls .forged--chip {
   --forged-h: clamp(30px, 6.5vh, 42px);
   font-family: var(--font-body); /* in Cinzel "1x" reads like the roman numeral IX */
   font-size: clamp(11px, 2.2vh, 14px);
+}
+
+.battle-pause svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
+
+/* Paused: the units on the table can be tapped to inspect them */
+.battle-field.is-paused .the-line .ribbon {
+  --ribbon-bg: var(--c-gold);
+  --ribbon-fg: #1a1206;
 }
 
 /* "The line": a parchment ribbon on a solid line between the two armies */

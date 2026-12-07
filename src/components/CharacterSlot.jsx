@@ -49,7 +49,7 @@ function StatusChips({ status }) {
 // One slot on a board, the bench or the shop.
 // With onTap it is interactive (organiser): tappable/clickable, draggable and a drop target.
 // Every slot carries data-index/data-source, used by the battle animations.
-// A filled slot is a foil card: navy frame for normal units, gold for evolved ones;
+// A filled slot is a foil card: navy frame for normal units, gold for evolved ones, crimson for heroes;
 // enemy cards get a terracotta name band.
 // With onInspect (battle) a filled slot can only be tapped, to look at the unit.
 export default function CharacterSlot({
@@ -61,6 +61,7 @@ export default function CharacterSlot({
         "character-slot",
         unit ? "is-filled" : "is-empty",
         unit && (unit.evolved ? "is-evolved" : "is-normal"),
+        unit?.hero && "is-hero",
         source === "enemy" && "is-enemy",
         (interactive || inspectable) && "is-interactive",
         isSelected && "is-selected",

@@ -1,11 +1,14 @@
 import { createEmptyTeam, createEmptyBench, getRerollCost } from "./rules"
 import { checkUpgrade } from "./shop"
+import { forgeHero } from "../data/heroes"
 import {
     STARTING_GOLD,
     STARTING_WAVE,
     MIN_FACTION_AMOUNT,
     MAX_FACTION_AMOUNT,
     DEFAULT_FACTION_AMOUNT,
+    DIFFICULTIES,
+    TEST_GOLD,
 } from "./constants"
 
 // The reducer is pure: anything random (enemy faction, shop offers) is decided by the
@@ -19,11 +22,11 @@ function createShop(offers = []) {
     return { offers, freeRerollUsed: false }
 }
 
-function createRunState(shopOffers) {
+function createRunState(shopOffers, difficulty) {
     return {
         team: createEmptyTeam(),
         bench: createEmptyBench(),
-        wallet: STARTING_GOLD,
+        wallet: difficulty === "test" ? TEST_GOLD : STARTING_GOLD,
         wave: STARTING_WAVE,
         shop: createShop(shopOffers),
     }
@@ -33,6 +36,7 @@ export function createInitialState() {
     return {
         selectedFactions: [],
         factionAmount: DEFAULT_FACTION_AMOUNT,
+        difficulty: DIFFICULTIES[0],
         enemyFaction: null,
         ...createRunState(),
     }
@@ -71,6 +75,10 @@ export function gameReducer(state, action) {
             }
         }
 
+        case "SET_DIFFICULTY":
+            if (!DIFFICULTIES.includes(action.difficulty)) return state
+            return { ...state, difficulty: action.difficulty }
+
         // ---------- Run lifecycle ----------
 
         case "START_RUN": {
@@ -78,13 +86,13 @@ export function gameReducer(state, action) {
             return {
                 ...state,
                 enemyFaction: action.enemyFaction,
-                ...createRunState(action.shopOffers),
+                ...createRunState(action.shopOffers, state.difficulty),
             }
         }
 
         // Same factions (player & enemy), back to wave 1
         case "RESTART_RUN":
-            return { ...state, ...createRunState(action.shopOffers) }
+            return { ...state, ...createRunState(action.shopOffers, state.difficulty) }
 
         case "RESET_GAME":
             return createInitialState()
@@ -148,6 +156,12 @@ export function gameReducer(state, action) {
                 [from.source]: board,
                 wallet: state.wallet + unit.sellValue,
             }
+        }
+
+        // 3 evolved ingredients (team or bench) become their faction's hero (see heroes.js)
+        case "FORGE_HERO": {
+            const boards = forgeHero(state.team, state.bench, action.heroId)
+            return boards ? { ...state, ...boards } : state
         }
 
         // Move to an empty slot, or swap with the unit that is there

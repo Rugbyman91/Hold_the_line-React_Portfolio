@@ -39,6 +39,23 @@
   --sheen: rgba(255, 220, 130, 0.42);
 }
 
+.detail-card.is-hero {
+  --frame: linear-gradient(160deg, #ffe7a8 0%, #d0503a 30%, #5a1030 65%, #f6c26a 100%);
+  --band: linear-gradient(90deg, #4a0d26, #9c2a3e, #4a0d26);
+  --band-text: #ffe9c8;
+  --sheen: rgba(255, 170, 140, 0.45);
+}
+
+.detail-recipe {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.detail-recipe img {
+  width: 3rem;
+  height: 3rem;
+}
+
 .detail-card-face {
   position: relative;
   display: flex;

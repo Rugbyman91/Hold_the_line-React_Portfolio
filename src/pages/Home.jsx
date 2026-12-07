@@ -2,13 +2,15 @@ import { NavLink } from "react-router"
 import { factions } from "../data/characters"
 import { factionStyles } from "../data/factionStyles"
 import { useGame } from "../game/GameContext"
-import { MIN_FACTION_AMOUNT, MAX_FACTION_AMOUNT } from "../game/constants"
+import { MIN_FACTION_AMOUNT, MAX_FACTION_AMOUNT, DIFFICULTIES } from "../game/constants"
 import './Home.css'
 
 // How to play and the glossary live in the header (see Header.jsx)
 export default function Home() {
 
-    const { selectedFactions, factionAmount, toggleFaction, changeFactionAmount, startRun } = useGame()
+    const {
+        selectedFactions, factionAmount, toggleFaction, changeFactionAmount, difficulty, setDifficulty, startRun,
+    } = useGame()
 
     const missing = factionAmount - selectedFactions.length
     const ready = missing === 0
@@ -34,6 +36,20 @@ export default function Home() {
                     disabled={factionAmount >= MAX_FACTION_AMOUNT}
                     onClick={() => changeFactionAmount(+1)}
                 >+</button>
+
+                <span className="faction-amount-divider" aria-hidden="true" />
+                <span className="faction-amount-label" id="difficulty-label">Difficulty</span>
+                <div className="difficulty" role="radiogroup" aria-labelledby="difficulty-label">
+                    {DIFFICULTIES.map(level => (
+                        <button
+                            key={level}
+                            role="radio"
+                            aria-checked={difficulty === level}
+                            className={`forged forged--chip difficulty-option ${difficulty === level ? "is-active" : ""}`}
+                            onClick={() => setDifficulty(level)}
+                        >{level}</button>
+                    ))}
+                </div>
             </div>
 
             <nav className="banners panel-moss" aria-label="Factions">

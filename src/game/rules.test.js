@@ -19,6 +19,11 @@ describe("getTier", () => {
     ])("wave %i -> tier %i", (wave, tier) => {
         expect(getTier(wave)).toBe(tier)
     })
+
+    it("opens every tier from wave 1 on the test difficulty", () => {
+        expect(getTier(1, "test")).toBe(4)
+        expect(getTier(1, "hard")).toBe(1)
+    })
 })
 
 describe("empty boards", () => {

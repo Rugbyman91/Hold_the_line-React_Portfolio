@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useGame } from '../game/GameContext'
 import { useUnitControls } from '../hooks/useUnitControls'
@@ -6,6 +7,8 @@ import Board from '../components/Board'
 import CharacterSlot from '../components/CharacterSlot'
 import CharacterDetail from '../components/CharacterDetail'
 import Overlay from '../components/Overlay'
+import ForgeHero from '../components/ForgeHero'
+import SummonHero from '../components/SummonHero'
 import './gameScreen.css'
 import './Organiser.css'
 
@@ -16,12 +19,15 @@ const ROW_LABELS = [
 
 export default function Organiser(){
 
-    const { team, bench, shop, hasTeam, rerollCost } = useGame()
+    const { team, bench, shop, hasTeam, rerollCost, heroes, forgeHero } = useGame()
     const {
         startDrag, drop, tap, selected, selectedUnit, canSell, sellSelected, reroll, detailUnit, closeDetail,
     } = useUnitControls()
 
     const slotProps = { onTap: tap, onDragStart: startDrag, onDrop: drop }
+
+    // The hero being summoned: the Summon hero button asks for a confirmation first
+    const [summoning, setSummoning] = useState(null)
 
     function renderSlots(size, units, source, extraProps = {}) {
         return Array.from({ length: size }, (_, index) => (
@@ -39,6 +45,15 @@ export default function Organiser(){
 
     return(
         <>
+            {summoning && (
+                <Overlay onClose={() => setSummoning(null)}>
+                    <ForgeHero
+                        hero={summoning}
+                        onForge={() => { forgeHero(summoning.id); setSummoning(null) }}
+                        onLater={() => setSummoning(null)}
+                    />
+                </Overlay>
+            )}
             {detailUnit && (
                 <Overlay onClose={closeDetail}>
                     <CharacterDetail unit={detailUnit} />
@@ -74,7 +89,10 @@ export default function Organiser(){
                 </section>
 
                 <section className="board-panel panel-moss">
-                    <Board units={team} source="team" rowLabels={ROW_LABELS} selected={selected} socketIcon {...slotProps} />
+                    <Board
+                        units={team} source="team" rowLabels={ROW_LABELS} selected={selected} socketIcon {...slotProps}
+                        aside={<SummonHero progress={heroes} onSummon={setSummoning} />}
+                    />
                 </section>
 
                 <section className="slot-row panel-slate bench-row">

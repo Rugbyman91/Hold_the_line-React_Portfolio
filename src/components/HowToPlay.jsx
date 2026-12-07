@@ -10,6 +10,8 @@ export default function HowToPlay(){
 
             <p><span className="htp-tag htp-tag--red">Factions to lead:</span> With the − and + buttons you choose how many factions you
                 take on your journey.</p>
+            <p><span className="htp-tag htp-tag--orange">Difficulty:</span> Normal or Hard: how strong the enemy waves are. Test: the normal waves, but
+                every tier in the market from the start and 999 gold, to try things out.</p>
             <p><span className="htp-tag htp-tag--purple">The banners:</span> Tap a banner to choose that faction.</p>
             <p><span className="htp-tag htp-tag--green">March out:</span> When you have chosen enough factions, this button lights up and
                 your journey begins.</p>
@@ -42,6 +44,9 @@ export default function HowToPlay(){
 
             <p><span className="htp-tag htp-tag--red">The board:</span> These units, in this formation, fight the next battle. The top row is
                 the Frontline, the bottom row the Backline. Move or swap units by dragging them, or by tapping one and then another slot.</p>
+            <p><span className="htp-tag htp-tag--purple">Heroes:</span> Every faction has one hero. When you own its 3 evolved units
+                (line-up or reserves), the Summon hero button next to the line-up lights up and merges them into the hero (one of each
+                hero per army). Hover or tap the button to see every recipe and what you already have.</p>
             <p><span className="htp-tag htp-tag--green">The reserves:</span> Here you keep units you don't want to take into battle yet.</p>
             <p><span className="htp-tag htp-tag--orange">To battle:</span> When you are happy with your army, press this button to fight the
                 next wave of enemies.</p>

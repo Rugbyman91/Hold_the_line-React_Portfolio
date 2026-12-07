@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { baseCharacters, evolutionCharacters, factions } from "../data/characters"
+import { heroes, recipeNames } from "../data/heroes"
 import { factionStyles } from "../data/factionStyles"
 import { SKILLS, TOKENS, characterSkills } from "../game/skills/skills"
 import { STATUSES } from "../game/skills/statuses"
@@ -28,13 +29,17 @@ const TRIGGERS = {
     belowHalf: "Below 50% health",
     quarterHpLost: "Per 25% health lost",
     attackModifier: "Attack bonus",
+    allySummoned: "Ally summoned",
 }
+
+// Every character that has skills of its own: the base units and the heroes
+const skillOwners = [...baseCharacters, ...heroes]
 
 const triggerLabel = skill => TRIGGERS[skill.trigger]
 
 // Who has each skill: units (by name) and summoned tokens
 const usersOfSkill = {}
-for (const character of baseCharacters) {
+for (const character of skillOwners) {
     for (const id of [].concat(characterSkills[character.id] ?? [])) {
         (usersOfSkill[id] ??= []).push(`${character.name} (${character.race})`)
     }
@@ -54,7 +59,7 @@ for (const [id, skill] of Object.entries(SKILLS)) {
 // Which factions use each skill. A token's skill counts for the token's own race,
 // or (for tokens that take their summoner's race) for the factions that summon it.
 const factionsOfSkill = {}
-for (const character of baseCharacters) {
+for (const character of skillOwners) {
     for (const id of [].concat(characterSkills[character.id] ?? [])) {
         (factionsOfSkill[id] ??= new Set()).add(character.race)
     }
@@ -128,7 +133,10 @@ function FactionIcon({ faction }) {
 function UnitsChapter({ onSelect }) {
     return (
         <>
-            <p className="glossary-intro">Every unit and its evolved form. Tap a card to see it up close.</p>
+            <p className="glossary-intro">
+                Every unit and its evolved form, and each faction's hero: own its 3 evolved units to summon it.
+                Tap a card to see it up close.
+            </p>
             {factions.map(faction => {
                 const style = factionStyles[faction]
                 return (
@@ -158,6 +166,21 @@ function UnitsChapter({ onSelect }) {
                                     </div>
                                 </div>
                             ))}
+                            {heroes.filter(hero => hero.race === faction).map(hero => (
+                                <div key={hero.id} className="glossary-pair glossary-hero">
+                                    <span className="glossary-pair-class">Hero</span>
+                                    <div className="glossary-pair-cards">
+                                        <button
+                                            className="glossary-card"
+                                            aria-label={`${hero.name}: show details`}
+                                            onClick={() => onSelect(hero)}
+                                        >
+                                            <CharacterSlot unit={hero} index={0} source="glossary" />
+                                        </button>
+                                        <span className="glossary-hero-recipe">{recipeNames(hero).join(" + ")}</span>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     </section>
                 )
@@ -178,6 +201,9 @@ function SkillCards({ skills }) {
                     <p><KeywordText text={skill.description} explain /></p>
                     {skill.evoDescription && skill.evoDescription !== skill.description && (
                         <p className="glossary-evo"><strong>Evolved:</strong> <KeywordText text={skill.evoDescription} explain /></p>
+                    )}
+                    {skill.hardDescription && (
+                        <p className="glossary-evo"><strong>Enemy hero on hard:</strong> <KeywordText text={skill.hardDescription} explain /></p>
                     )}
                     <p className="glossary-users">
                         {usersOfSkill[id] ? usersOfSkill[id].join(" · ") : "No unit has this skill yet."}

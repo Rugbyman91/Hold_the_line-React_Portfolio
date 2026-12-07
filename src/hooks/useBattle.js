@@ -12,20 +12,21 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // Runs one battle when the page opens and reports the result: "won", "lost" or "victory".
 export function useBattle(boardRef) {
-    const { team, enemyFaction, wave, winBattle } = useGame()
+    const { team, enemyFaction, wave, blueprint, winBattle, battleSpeed, setBattleSpeed } = useGame()
 
     // The battle is fought with the situation at the moment the page opens
     const [setup] = useState(() => {
-        const currentWave = getWave(wave, enemyFaction)
+        const currentWave = getWave(wave, enemyFaction, blueprint)
         return {
             wave,
-            reward: waveReward(wave), // the next wave's gold
+            reward: waveReward(wave, blueprint), // the next wave's gold
             teams: { team, enemy: createEnemyTeam(currentWave) },
         }
     })
     const [teams, setTeams] = useState(setup.teams)
     const [result, setResult] = useState(null)
-    const speed = useRef(1) // multiplier for all waits: 1 = normal, 0.5 = twice as fast
+    // multiplier for all waits: 1 = normal, 0.5 = twice as fast. Starts at the speed chosen last time.
+    const speed = useRef(battleSpeed)
 
     // Pausing: the battle loop waits at the next step until it is resumed
     const [paused, setPausedState] = useState(false)
@@ -93,11 +94,10 @@ export function useBattle(boardRef) {
         }
     }, [setup, boardRef])
 
-    const [speedMultiplier, setSpeedMultiplier] = useState(1) // only for showing the active button
-
+    // The ref is what the running battle reads; the game keeps the choice for the next battles
     function setSpeed(multiplier) {
         speed.current = multiplier
-        setSpeedMultiplier(multiplier)
+        setBattleSpeed(multiplier)
     }
 
     return {
@@ -106,7 +106,7 @@ export function useBattle(boardRef) {
         wave: setup.wave,
         reward: setup.reward,
         enemyFaction,
-        speed: speedMultiplier,
+        speed: battleSpeed,
         setSpeed,
         paused,
         setPaused,

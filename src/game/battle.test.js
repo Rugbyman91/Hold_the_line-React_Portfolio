@@ -162,7 +162,7 @@ describe("createEnemyTeam", () => {
     it("places the wave's enemies on their positions", () => {
         const team = createEnemyTeam(getWave(1, "human"))
 
-        expect(team[0]).toMatchObject({ id: 1, class: "knight", evolved: false })
+        expect(team[0]).toMatchObject({ id: 1, class: "knight", evolved: false, blueprint: true })
         expect(team.slice(1)).toEqual(Array(7).fill(null))
     })
 
@@ -171,6 +171,12 @@ describe("createEnemyTeam", () => {
 
         expect(team[0]).toMatchObject({ race: "orc", evolved: true })
         expect(team[4]).toMatchObject({ race: "orc", evolved: false })
+    })
+
+    it("returns copies, so a battle never changes the wave", () => {
+        const wave = getWave(1, "human")
+        createEnemyTeam(wave)[0].hp = 1
+        expect(wave.team[0].hp).toBeGreaterThan(1)
     })
 })
 

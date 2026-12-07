@@ -154,6 +154,18 @@
   gap: 8px;
 }
 
+.glossary-hero {
+  background: rgba(156, 42, 62, 0.14);
+}
+
+.glossary-hero-recipe {
+  max-width: 9em;
+  align-self: center;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #5a4430;
+}
+
 .glossary-card {
   padding: 0;
   border: none;

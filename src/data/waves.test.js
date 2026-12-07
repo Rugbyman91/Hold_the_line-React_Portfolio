@@ -1,22 +1,49 @@
 import { describe, it, expect } from "vitest"
-import { getWave, waveBlueprints, waveReward } from "./waves"
-import { factions, getCharacterById } from "./characters"
-import { FINAL_WAVE, ROW_SIZE, STARTING_GOLD } from "../game/constants"
+import { getWave, waveBlueprints, waveReward, waveGold, blueprintKey, BLUEPRINT_KEYS, factionFactor } from "./waves"
+import { factions } from "./characters"
+import { heroDefinitions } from "./heroes"
+import { FINAL_WAVE, STARTING_GOLD } from "../game/constants"
+
+describe("blueprintKey", () => {
+    it("uses the he variant as soon as human or elf is played", () => {
+        expect(blueprintKey("normal", ["orc"])).toBe("normal_std")
+        expect(blueprintKey("hard", ["orc", "elf"])).toBe("hard_he")
+        expect(blueprintKey("normal", ["human"])).toBe("normal_he")
+        expect(blueprintKey("test", ["orc"])).toBe("normal_std") // test = the normal waves
+        expect(BLUEPRINT_KEYS.sort()).toEqual(["hard_he", "hard_std", "normal_he", "normal_std"])
+    })
+})
 
 describe("getWave", () => {
-    it("builds wave 1", () => {
-        expect(getWave(1, "human")).toEqual({
-            id: 1,
-            gold: 4,
-            enemies: [{ character: 1, position: 0, evolved: false }],
+    it("builds wave 1 with the faction correction", () => {
+        const wave = getWave(1, "human", "normal_std")
+        const f = factionFactor[0].human
+        const [, , , hp, strength] = waveBlueprints.normal_std.waves[0].units[0]
+
+        expect(wave).toMatchObject({ id: 1, gold: 4 })
+        expect(wave.team[0]).toMatchObject({
+            id: 1, class: "knight", evolved: false, blueprint: true,
+            hp: Math.round(hp * f), strength: Math.round(strength * f),
         })
+        expect(wave.team.slice(1)).toEqual(Array(7).fill(null))
     })
 
-    it("marks the first N units of a row as evolved", () => {
-        const wave = getWave(13, "human") // evolvedFront: 2, evolvedBack: 1
-        const evolved = wave.enemies.filter(e => e.evolved).map(e => e.position)
+    it("uses the faction block of the wave, and the set's wave 20 factor", () => {
+        const [, className, , hp] = waveBlueprints.normal_std.waves[10].units[0] // wave 11, block 2
+        expect(getWave(11, "beast", "normal_std").team[0]).toMatchObject({ class: className, hp: Math.round(hp * factionFactor[2].beast) })
 
-        expect(evolved).toEqual([0, 1, ROW_SIZE])
+        const paladin = waveBlueprints.hard_he.waves[19].units[0]
+        expect(getWave(20, "dwarf", "hard_he").team[0].hp)
+            .toBe(Math.round(paladin[3] * waveBlueprints.hard_he.wave20Factor.dwarf))
+    })
+
+    it("puts the enemy faction's hero in wave 20, with hard values only on hard", () => {
+        const normal = getWave(20, "undead", "normal_std").team[1]
+        const hard = getWave(20, "undead", "hard_std").team[1]
+
+        expect(normal).toMatchObject({ id: 104, hero: true, race: "undead" })
+        expect(normal.hard).toBeUndefined()
+        expect(hard).toMatchObject({ id: 104, hard: true })
     })
 
     it("returns null for a wave that does not exist", () => {
@@ -27,34 +54,39 @@ describe("getWave", () => {
         expect(() => getWave(1, "gnome")).toThrow()
     })
 
-    it(`defines all ${FINAL_WAVE} waves`, () => {
-        expect(waveBlueprints.map(w => w.id))
+    it.each(BLUEPRINT_KEYS)(`defines all ${FINAL_WAVE} waves in %s`, key => {
+        expect(waveBlueprints[key].waves.map(w => w.id))
             .toEqual(Array.from({ length: FINAL_WAVE }, (_, i) => i + 1))
     })
 
-    // Guards the implicit link between the ids used in the waves and the character data
+    // Guards the link between the classes in the waves and the character data
     it.each(factions)("resolves every enemy to the right race and class for %s", faction => {
-        waveBlueprints.forEach(blueprint => {
-            const expectedClasses = [...blueprint.front, ...blueprint.back]
-            const wave = getWave(blueprint.id, faction)
-
-            wave.enemies.forEach((enemy, i) => {
-                const character = getCharacterById(enemy.character)
-                expect(character).toMatchObject({ race: faction, class: expectedClasses[i] })
-            })
-        })
+        for (const key of BLUEPRINT_KEYS) {
+            for (const blueprint of waveBlueprints[key].waves) {
+                const { team } = getWave(blueprint.id, faction, key)
+                for (const [slot, className, evolved] of blueprint.units) {
+                    const index = (slot[0] === "F" ? 0 : 4) + Number(slot[1])
+                    const expected = className === "hero"
+                        ? { race: faction, hero: true, id: heroDefinitions.find(h => h.race === faction).id }
+                        : { race: faction, class: className, evolved: evolved === 1 }
+                    expect(team[index], `${key} wave ${blueprint.id} ${slot}`).toMatchObject(expected)
+                }
+            }
+        }
     })
 })
 
 describe("gold", () => {
-    it("starts with the gold of wave 1 and adds up to 212 by wave 20", () => {
-        expect(STARTING_GOLD).toBe(waveBlueprints[0].gold)
-        expect(waveBlueprints.reduce((sum, wave) => sum + wave.gold, 0)).toBe(212)
+    it("starts with the gold of wave 1 and adds up to 212 by wave 20 in every set", () => {
+        for (const key of BLUEPRINT_KEYS) {
+            expect(STARTING_GOLD).toBe(waveGold(key)[0])
+            expect(waveGold(key).reduce((sum, gold) => sum + gold, 0)).toBe(212)
+        }
     })
 
     it("pays out the next wave's gold for a win, nothing after the last wave", () => {
-        expect(waveReward(1)).toBe(waveBlueprints[1].gold)
-        expect(waveReward(19)).toBe(17)
+        expect(waveReward(1)).toBe(waveGold()[1])
+        expect(waveReward(19, "hard_he")).toBe(17)
         expect(waveReward(FINAL_WAVE)).toBe(0)
     })
 })

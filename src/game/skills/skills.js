@@ -14,6 +14,14 @@
 //   belowHalf       the first time the unit drops below 50% health
 //   quarterHpLost   every full 25% of its max health it has lost (damage taken adds up)
 //   attackModifier  passive: changes the damage of its own attacks (modifier + value)
+//   allySummoned    a summoned unit appears on its own side (summoned)
+//
+// Extra skill fields
+//   phase   battleStart order: 1 first, then the normal start skills (no phase), then 2, then 3
+//   limit   the skill works at most this many times per battle
+//   every   only every n-th time the trigger happens
+//   hard    fields that change for an enemy hero on hard difficulty (also per action)
+// Extra action fields: cycle (statuses used in turn), once (each target only once per unit)
 //
 // description / evoDescription are shown in the detail screen and the glossary.
 
@@ -447,6 +455,119 @@ export const SKILLS = {
         actions: [{ effect: "summon", target: "self", token: "golem", at: "fallenSpot" }],
     },
 
+    // ------------------------------------------------------------------ HEROES
+    // Values: normal; "hard" = the enemy hero on hard difficulty (a player's hero always uses normal).
+    // Heroes count as evolved: the units they summon are evolved.
+    archonWard: {
+        name: "Holy Ward",
+        description: "Before battle, shields itself and 2 random allies.",
+        hardDescription: "Before battle, shields itself and 3 random allies.",
+        trigger: "battleStart",
+        actions: [
+            { effect: "status", status: "shield", target: "self", value: 1 },
+            { effect: "status", status: "shield", target: "randomAllies", count: 2, value: 1, hard: { count: 3 } },
+        ],
+    },
+    inquisition: {
+        name: "Inquisition",
+        description: "After attacking, hits the units next to the target for 50% strength, then Burns the target and those units (Burn 1).",
+        hardDescription: "After attacking, hits the units next to the target for 75% strength, then Burns the target and those units (Burn 2).",
+        trigger: "onAttack",
+        actions: [
+            { effect: "damage", target: "targetNeighbors", base: "strength", value: 0.5, hard: { value: 0.75 } },
+            { effect: "status", status: "burn", target: "targetAndNeighbors", value: 1, hard: { value: 2 } },
+        ],
+    },
+    bloodTide: {
+        name: "Blood Tide",
+        description: "Every time an ally falls (not summoned), it and the 2 strongest other allies (not summoned) gain 3 strength.",
+        hardDescription: "Every time an ally falls (not summoned), it and the 2 strongest other allies (not summoned) gain 5 strength.",
+        trigger: "allyDeath",
+        actions: [
+            { effect: "buff", target: "self", value: 3, hard: { value: 5 } },
+            { effect: "buff", target: "strongestAllies", count: 2, value: 3, hard: { value: 5 } },
+        ],
+    },
+    apexPack: {
+        name: "Apex Pack",
+        description: "Before battle (after the other start skills), every other unit in its row gains 1 strength per other unit in the row; it gains 3 strength per other unit in its row.",
+        hardDescription: "Before battle (after the other start skills), every other unit in its row gains 2 strength per other unit in the row; it gains 5 strength per other unit in its row.",
+        trigger: "battleStart",
+        phase: 2,
+        actions: [
+            { effect: "buff", target: "othersInOwnRow", base: "rowCount", value: 1, hard: { value: 2 } },
+            { effect: "buff", target: "self", base: "rowCount", value: 3, hard: { value: 5 } },
+        ],
+    },
+    hollowCurse: {
+        name: "Hollow Curse",
+        description: "Before battle (last of all start skills), Weakens 2 random enemies (Weaken 2).",
+        hardDescription: "Before battle (last of all start skills), Weakens 2 random enemies (Weaken 3).",
+        trigger: "battleStart",
+        phase: 3,
+        actions: [{ effect: "status", status: "weaken", target: "randomEnemy", count: 2, value: 2, hard: { value: 3 } }],
+    },
+    endlessLegion: {
+        name: "Endless Legion",
+        description: "The first 2 allies that fall (not summoned) return as an evolved Skeleton (minion, 12) in their place.",
+        hardDescription: "The first 3 allies that fall (not summoned) return as an evolved Skeleton (minion, 12) in their place.",
+        trigger: "allyDeath",
+        limit: 2,
+        hard: { limit: 3 },
+        actions: [{ effect: "summon", target: "self", token: "skeleton", at: "fallenSpot" }],
+    },
+    prismaticBreath: {
+        name: "Prismatic Breath",
+        description: "Its attacks take turns: Burn 2, then Poison 2, then Weaken 2 on the target.",
+        hardDescription: "Its attacks take turns: Burn 3, then Poison 3, then Weaken 3 on the target.",
+        trigger: "onAttack",
+        actions: [{ effect: "status", cycle: ["burn", "poison", "weaken"], target: "target", value: 2, hard: { value: 3 } }],
+    },
+    bloomSeed: {
+        name: "Eternal Bloom",
+        description: "Before battle (first of all start skills), an evolved Thornling (token, 12) appears in a free place.",
+        trigger: "battleStart",
+        phase: 1,
+        actions: [{ effect: "summon", target: "self", token: "thornling", at: "free" }],
+    },
+    bloomRegrowth: {
+        name: "Regrowth",
+        description: "For every 25% health it loses, an evolved Thornling appears in a free place.",
+        trigger: "quarterHpLost",
+        actions: [{ effect: "summon", target: "self", token: "thornling", at: "free" }],
+    },
+    groveMending: {
+        name: "Grove Mending",
+        description: "After attacking, heals the weakest ally (lowest health %) for 10% of its health.",
+        hardDescription: "After attacking, heals the weakest ally (lowest health %) for 15% of its health.",
+        trigger: "onAttack",
+        actions: [{ effect: "heal", target: "weakestAlly", base: "targetMaxHp", value: 0.1, hard: { value: 0.15 } }],
+    },
+    thornAura: {
+        name: "Thorn Aura",
+        description: "While it lives, its summoned units gain Thorns 2, once each (new ones too).",
+        hardDescription: "While it lives, its summoned units gain Thorns 3, once each (new ones too).",
+        trigger: "allySummoned",
+        actions: [{ effect: "status", status: "thorns", target: "summonedAlly", once: true, value: 2, hard: { value: 3 } }],
+    },
+    unbreakable: {
+        name: "Unbreakable",
+        description: "Taunts. Before battle, shields itself and its neighbours and gives them Thorns 2.",
+        hardDescription: "Taunts. Before battle, shields itself and its neighbours and gives them Thorns 3.",
+        trigger: "battleStart",
+        actions: [
+            { effect: "status", status: "taunt", target: "self", value: 1 },
+            { effect: "status", status: "shield", target: "selfAndNeighbors", value: 1 },
+            { effect: "status", status: "thorns", target: "selfAndNeighbors", value: 2, hard: { value: 3 } },
+        ],
+    },
+    stoneSkin: {
+        name: "Stone Skin",
+        description: "For every 25% health it loses, it shields itself.",
+        trigger: "quarterHpLost",
+        actions: [{ effect: "status", status: "shield", target: "self", value: 1 }],
+    },
+
     // ------------------------------------------------------------------ SUMMONED UNITS
     ancestralBlessing: {
         name: "Ancestral Blessing",
@@ -541,6 +662,14 @@ export const characterSkills = {
     54: "stoneSpikes",
     55: "lastBrawl",
     56: "stoneGolem",
+    // Heroes (see src/data/heroes.js)
+    101: ["archonWard", "inquisition"],
+    102: "bloodTide",
+    103: "apexPack",
+    104: ["hollowCurse", "endlessLegion"],
+    105: "prismaticBreath",
+    106: ["bloomSeed", "bloomRegrowth", "groveMending", "thornAura"],
+    107: ["unbreakable", "stoneSkin"],
 }
 
 // The skill ids of a character (always an array)

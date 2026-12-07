@@ -14,3 +14,8 @@ export const FINAL_WAVE = 20
 export const MIN_FACTION_AMOUNT = 1
 export const MAX_FACTION_AMOUNT = 5
 export const DEFAULT_FACTION_AMOUNT = 2
+
+// Difficulty of the enemy waves (see waves.js); the first one is the default.
+// "test": the normal waves, but every tier in the market and TEST_GOLD to start with.
+export const DIFFICULTIES = ["normal", "hard", "test"]
+export const TEST_GOLD = 999

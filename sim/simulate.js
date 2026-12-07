@@ -7,12 +7,13 @@
 //        npm run sim -- --only=A,D        only some tests
 //        npm run sim -- --seed=123        another random seed
 //        npm run sim -- --out=before      CSV files in sim/results/before/
+//        npm run sim -- --only=H --tune-waves   wave scale tuning (BLUEPRINTS-HEROES.md §7.4), then test H
 // Output: a report in the terminal + CSV files (";" separated) in sim/results/.
 
 import { mkdirSync, writeFileSync } from "node:fs"
 import * as gameData from "../src/data/characterData"
 import { buildRoster, factions } from "../src/data/characters"
-import { waveBlueprints } from "../src/data/waves"
+import { waveBlueprints, waveGold, getWave, BLUEPRINT_KEYS } from "../src/data/waves"
 import { createBattle, startBattle, takeTurn, battleOutcome } from "../src/game/battle"
 import { initSkills, canFight } from "../src/game/skills/skillEngine"
 import { skillsOf, SKILLS } from "../src/game/skills/skills"
@@ -37,7 +38,8 @@ const N_B = n(15000) // per wave
 const N_D = n(1200) // per character per wave
 const D_WAVES = [4, 9, 16]
 const N_E = n(800) // per character per comparison
-const N_H = n(3000) // per wave
+const N_H = n(1500) // per set of waves, per wave, per enemy faction
+const N_H_TUNE = n(500) // the same, per round of the wave scale tuning (--tune-waves)
 const N_TUNE = n(14000) // per wave per tuning iteration
 const MAX_ATTACKS = 800 // measurement only: a longer battle counts as "endless"
 const OUT_DIR = `sim/results${option("out") ? `/${option("out")}` : ""}`
@@ -71,7 +73,7 @@ function makeRoster(overrides = {}) {
     }
 }
 
-const budgetAt = wave => waveBlueprints.filter(w => w.id <= wave).reduce((sum, w) => sum + w.gold, 0)
+const budgetAt = wave => waveGold().slice(0, wave).reduce((sum, gold) => sum + gold, 0)
 
 // ---------------------------------------------------------------------------
 // The player model (SIMULATIE.md §3)
@@ -340,43 +342,161 @@ function testEvolution(roster) {
 }
 
 // ---------------------------------------------------------------------------
-// Test H: difficulty. The random player (2 factions, the game's default) against the waves.
-// One extra life: after a loss a bonus shop round (a new purchase, same budget) and a retry.
+// Test H: difficulty (BLUEPRINTS-HEROES.md §7). Per set of waves (normal/hard × std/he), per wave,
+// per enemy faction: the random player (50% one faction, 50% two; never the enemy's faction;
+// "he" only players with human or elf, "std" only without) against the wave. The player starts.
 // ---------------------------------------------------------------------------
-function testDifficulty(roster) {
-    const rows = []
-    let done = 0
-    for (const blueprint of waveBlueprints) {
-        const wave = blueprint.id
-        let first = 0, withRetry = 0
-        for (let k = 0; k < N_H; k++) {
-            const playerFactions = pickFactions(2)
-            const enemyFaction = otherFaction(playerFactions)
-            const enemyBoard = enemyBoardFor(roster, blueprint, enemyFaction)
-            const attempt = () => fight(placeTeam(buyTeam(roster, playerFactions, wave).units), enemyBoard, { aStarts: true }).score === 1
-            const firstTry = attempt()
-            const secondTry = !firstTry && attempt() // the extra life: a new purchase, same wave
-            if (firstTry) first++
-            if (firstTry || secondTry) withRetry++
-        }
-        rows.push({ wave, first: first / N_H, withRetry: withRetry / N_H })
-        progress("Test H", ++done, waveBlueprints.length)
+const H_TARGET = { normal: 0.8, hard: 0.6 }
+const WAVE_IDS = Array.from({ length: 20 }, (_, i) => i + 1)
+const targetOf = key => H_TARGET[key.split("_")[0]]
+const playsHE = playerFactions => playerFactions.some(f => f === "human" || f === "elf")
+
+function playerFactionsFor(key, enemyFaction) {
+    const wantHE = key.endsWith("_he")
+    const options = factions.filter(f => f !== enemyFaction)
+    while (true) {
+        const chosen = [pick(options)]
+        if (Math.random() < 0.5) chosen.push(pick(options.filter(f => f !== chosen[0])))
+        if (playsHE(chosen) === wantHE) return chosen
     }
-    return rows
 }
 
-function pickFactions(count) {
-    const chosen = []
-    while (chosen.length < count) chosen.push(otherFaction(chosen))
-    return chosen
+// Every stat of one wave × m (the wave scale "s" of §7.4), written into the game's own
+// blueprint data (only in this process), so getWave builds the boards exactly like the game.
+const originalUnits = Object.fromEntries(BLUEPRINT_KEYS.map(key =>
+    [key, waveBlueprints[key].waves.map(w => w.units.map(u => [...u]))]))
+
+function applyWaveScale(key, scales) {
+    waveBlueprints[key].waves.forEach((wave, i) => {
+        const m = scales[i]
+        wave.units = originalUnits[key][i].map(([slot, cls, evo, hp, str]) =>
+            [slot, cls, evo, Math.max(1, Math.round(hp * m)), Math.max(1, Math.round(str * m))])
+    })
 }
 
-function enemyBoardFor(roster, blueprint, faction) {
-    const board = Array(TEAM_SIZE).fill(null)
-    const idOf = cls => roster.base.find(c => c.race === faction && c.class === cls).id
-    blueprint.front.forEach((cls, i) => { board[i] = i < blueprint.evolvedFront ? roster.evolved[idOf(cls)] : roster.byId[idOf(cls)] })
-    blueprint.back.forEach((cls, i) => { board[ROW_SIZE + i] = i < blueprint.evolvedBack ? roster.evolved[idOf(cls)] : roster.byId[idOf(cls)] })
-    return board
+function measureWave(roster, key, wave, battles) {
+    const perFaction = {}
+    const totals = { endless: 0, rounds: 0, n: 0 }
+    for (const enemyFaction of factions) {
+        const { team: enemyBoard } = getWave(wave, enemyFaction, key)
+        let score = 0
+        for (let k = 0; k < battles; k++) {
+            const playerFactions = playerFactionsFor(key, enemyFaction)
+            const player = placeTeam(buyTeam(roster, playerFactions, wave).units)
+            const result = fight(player, enemyBoard.map(u => (u ? { ...u } : null)), { aStarts: true })
+            score += result.score
+            if (result.kind === "endless") totals.endless++
+            totals.rounds += result.rounds
+            totals.n++
+        }
+        perFaction[enemyFaction] = score / battles
+    }
+    return { perFaction, mean: mean(factions.map(f => perFaction[f])), ...totals }
+}
+
+function measureSet(roster, key, battles, label) {
+    const waves = {}
+    WAVE_IDS.forEach(wave => {
+        waves[wave] = measureWave(roster, key, wave, battles)
+        progress(label, wave, WAVE_IDS.length)
+    })
+    return waves
+}
+
+// §7.4 step 1: wave scale per wave until the mean is within ±2 pp of the target (max 10 rounds).
+// The step is the one of §7.4, m <- m × (1 + 0.6 × (winrate − target)). The winrate can react very
+// steeply to the stats (small early waves), so once a wave has been on both sides of the target
+// the next m stays between those two (bisection when the step jumps past them).
+// At the end every wave gets the scale whose measurement came closest to the target.
+function tuneWaveScale(roster, key, battles) {
+    const target = targetOf(key)
+    const scales = WAVE_IDS.map(() => 1)
+    const low = WAVE_IDS.map(() => null) // a scale that was too easy (winrate above target)
+    const high = WAVE_IDS.map(() => null) // a scale that was too hard
+    const best = WAVE_IDS.map(() => ({ scale: 1, miss: Infinity }))
+
+    for (let round = 1; round <= 10; round++) {
+        applyWaveScale(key, scales)
+        const waves = measureSet(roster, key, battles, `${key} scale round ${round}`)
+        const off = []
+        for (const w of WAVE_IDS) {
+            const i = w - 1
+            const miss = waves[w].mean - target
+            if (Math.abs(miss) < best[i].miss) best[i] = { scale: scales[i], miss: Math.abs(miss) }
+            if (Math.abs(miss) <= 0.02) continue
+            off.push(w)
+            if (miss > 0) low[i] = scales[i]; else high[i] = scales[i]
+            let next = scales[i] * (1 + 0.6 * miss)
+            if (low[i] !== null && high[i] !== null && !(next > low[i] && next < high[i])) next = (low[i] + high[i]) / 2
+            scales[i] = +next.toFixed(4)
+        }
+        console.log(`  ${key} round ${round}: ${off.length} waves outside ±2 pp${off.length ? ` (${off.join(", ")})` : ""}`)
+        if (!off.length) break
+    }
+
+    const chosen = best.map(b => b.scale)
+    applyWaveScale(key, chosen)
+    return { scales: chosen }
+}
+
+// Run survival with 1 extra life (a loss = a bonus shop round and the same wave again),
+// from the measured winrates per wave and enemy faction (waves independent).
+function runSurvival(waves) {
+    return mean(factions.map(f => {
+        const p = WAVE_IDS.map(w => waves[w].perFaction[f])
+        const all = p.reduce((a, b) => a * b, 1)
+        const oneLoss = p.reduce((sum, pw, i) => sum + (1 - pw) * pw * p.reduce((a, b, j) => (j === i ? a : a * b), 1), 0)
+        return all + oneLoss
+    }))
+}
+
+function testDifficulty(roster, { tune = false } = {}) {
+    const result = {}
+    for (const key of BLUEPRINT_KEYS) {
+        if (tune) {
+            const { scales } = tuneWaveScale(roster, key, N_H_TUNE)
+            result[key] = { scales }
+        }
+        result[key] = { ...result[key], waves: measureSet(roster, key, N_H, `Test H ${key}`) }
+    }
+    return result
+}
+
+function reportDifficulty(H) {
+    for (const key of BLUEPRINT_KEYS) {
+        const { waves, scales } = H[key]
+        const target = targetOf(key)
+        const band = WAVE_IDS.map(w => (w <= 3 ? 0.2 : 0.15))
+        console.log(`\n  ${key} (target ${pct(target)}%): wave  mean  min-max${scales ? "  scale" : ""}`)
+        for (const w of WAVE_IDS) {
+            const rates = factions.map(f => waves[w].perFaction[f])
+            const lo = Math.min(...rates), hi = Math.max(...rates)
+            const flags = [
+                Math.abs(waves[w].mean - target) > 0.02 && "mean",
+                (target - lo > band[w - 1] || hi - target > band[w - 1]) && "faction",
+            ].filter(Boolean)
+            console.log(`    ${lpad(w, 4)} ${lpad(pct(waves[w].mean), 5)}  ${lpad(pct(lo), 5)}-${pad(pct(hi), 5)}${scales ? lpad(scales[w - 1].toFixed(3), 7) : ""}  ${flags.length ? `<- ${flags.join(", ")}` : ""}`)
+        }
+        console.log(`    per enemy faction (mean over the waves, target ±4 pp):`)
+        console.log(`    ${factions.map(f => {
+            const m = mean(WAVE_IDS.map(w => waves[w].perFaction[f]))
+            return `${f} ${pct(m)}${Math.abs(m - target) > 0.04 ? "!" : ""}`
+        }).join("  ")}`)
+        const endless = WAVE_IDS.reduce((s, w) => s + waves[w].endless, 0)
+        const rounds = WAVE_IDS.reduce((s, w) => s + waves[w].rounds, 0) / WAVE_IDS.reduce((s, w) => s + waves[w].n, 0)
+        console.log(`    endless ${endless}, mean rounds ${rounds.toFixed(1)}, run survival with 1 extra life ${pct(runSurvival(waves))}%`)
+
+        writeCsv(`H_${key}`, ["wave", "mean", ...factions, "endless", "rounds", ...(scales ? ["scale"] : [])],
+            WAVE_IDS.map(w => [w, waves[w].mean, ...factions.map(f => waves[w].perFaction[f]), waves[w].endless,
+                waves[w].rounds / waves[w].n, ...(scales ? [scales[w - 1]] : [])]))
+    }
+
+    console.log(`\n  Hero check (§7.6): wave 20 factor per enemy faction (> 1.10 or < 0.90: hero maybe too weak / too strong)`)
+    for (const f of factions) {
+        const values = BLUEPRINT_KEYS.map(key => waveBlueprints[key].wave20Factor[f])
+        const flag = values.some(v => v > 1.1) ? "maybe too weak" : values.some(v => v < 0.9) ? "maybe too strong" : ""
+        console.log(`    ${pad(f, 7)} ${BLUEPRINT_KEYS.map((key, i) => `${key} ${values[i].toFixed(2)}`).join("  ")}  ${flag}`)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -454,7 +574,7 @@ function runAll(roster, title) {
     if (ONLY.includes("D")) tests.D = testSkills(roster)
     if (ONLY.includes("E")) tests.E = testEvolution(roster)
     if (ONLY.includes("G")) tests.G = testFactions(roster, { skills: false, label: "G" })
-    if (ONLY.includes("H")) tests.H = testDifficulty(roster)
+    if (ONLY.includes("H")) tests.H = testDifficulty(roster, { tune: flag("tune-waves") })
     console.log(`(${((Date.now() - started) / 1000).toFixed(0)} s)`)
 
     const waveHeader = CHECKPOINTS.map(w => lpad(`w${w}`, 6)).join("")
@@ -545,10 +665,14 @@ function runAll(roster, title) {
     }
 
     if (tests.H) {
-        console.log(`\n--- H: difficulty against the waves (random player, 2 factions, ${N_H} per wave). Target ~80%, heavy waves (10, 15, 20) ~60% ---`)
-        console.log(`  ${tests.H.map(r => `w${r.wave} ${pct(r.first)}/${pct(r.withRetry)}`).join("  ")}`)
-        console.log(`  (first try / with the extra life)`)
-        writeCsv("H_difficulty", ["wave", "first_try", "with_extra_life"], tests.H.map(r => [r.wave, r.first, r.withRetry]))
+        console.log(`
+--- H: difficulty against the waves (${N_H} battles per set, wave and enemy faction). Target normal 78-82%, hard 58-62% ---`)
+        reportDifficulty(tests.H)
+        if (flag("tune-waves")) {
+            mkdirSync(OUT_DIR, { recursive: true })
+            writeFileSync(`${OUT_DIR}/wave-scales.json`, JSON.stringify(Object.fromEntries(BLUEPRINT_KEYS.map(k => [k, tests.H[k].scales])), null, 2))
+            console.log(`  Wave scales written to ${OUT_DIR}/wave-scales.json`)
+        }
     }
     return tests
 }

@@ -70,6 +70,17 @@
   --card-sheen: rgba(255, 220, 130, 0.48);
 }
 
+.is-hero .card {
+  --card-frame: linear-gradient(160deg, #ffe7a8 0%, #d0503a 30%, #5a1030 65%, #f6c26a 100%);
+  --card-band: linear-gradient(90deg, #4a0d26, #9c2a3e, #4a0d26);
+  --card-band-text: #ffe9c8;
+  --card-sheen: rgba(255, 170, 140, 0.5);
+}
+
+.is-hero .card {
+  box-shadow: 0 0 0.6rem rgba(230, 90, 60, 0.55);
+}
+
 .is-enemy .card {
   --card-band: linear-gradient(90deg, #6e2f18, #9c4a2a, #6e2f18);
   --card-band-text: #fdebd9;

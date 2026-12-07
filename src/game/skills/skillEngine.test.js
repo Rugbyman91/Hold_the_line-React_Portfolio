@@ -5,6 +5,7 @@ import {
 } from "./skillEngine"
 import { createBattle, startBattle, takeTurn, battleOutcome } from "../battle"
 import { characterDefinitions } from "../../data/characterData"
+import { heroDefinitions } from "../../data/heroes"
 import { createEmptyTeam } from "../rules"
 
 // Units without an id have no skills of their own; tests hand them skills explicitly
@@ -32,12 +33,12 @@ const summoned = (battle, side) => battle.teams[side === "team" ? 0 : 1].filter(
 
 describe("skill data", () => {
     it("gives every character existing skills", () => {
-        for (const { id } of characterDefinitions) {
+        for (const { id } of [...characterDefinitions, ...heroDefinitions]) {
             const ids = skillsOf(id)
             expect(ids.length, `character ${id}`).toBeGreaterThan(0)
             ids.forEach(skill => expect(SKILLS[skill], `skill ${skill} of character ${id}`).toBeDefined())
         }
-        expect(Object.keys(characterSkills)).toHaveLength(characterDefinitions.length)
+        expect(Object.keys(characterSkills)).toHaveLength(characterDefinitions.length + heroDefinitions.length)
     })
 
     it("only refers to existing skills and tokens", () => {
@@ -377,5 +378,124 @@ describe("winning", () => {
         const battle = battleWith({ 0: unit(10, 10) }, { 0: unit(50, 10) })
         battle.teams[1][0].status.weaken = 10
         expect(battleOutcome(battle)).toBe("win")
+    })
+})
+
+describe("heroes", () => {
+    const hero = (hp, strength, extra = {}) => unit(hp, strength, { evolved: true, hero: true, ...extra })
+
+    it("Holy Ward shields the Archon and 2 random allies before battle", () => {
+        const battle = battleWith({ 0: hero(100, 20), 1: unit(50, 5), 2: unit(50, 5), 3: unit(50, 5) }, { 0: unit(50, 5) },
+            { "team:0": ["archonWard"] })
+        startBattle(battle)
+        expect(battle.teams[0].filter(u => u.status.shield === 1)).toHaveLength(3)
+        expect(unitAt(battle, "team", 0).status.shield).toBe(1)
+    })
+
+    it("Inquisition hits the target's neighbours for 50% and Burns all three", () => {
+        const battle = battleWith({ 0: hero(100, 20) }, { 0: unit(100, 1), 1: unit(100, 1), 2: unit(100, 1) },
+            { "team:0": ["inquisition"] })
+        battle.teams[1][1].status.taunt = 1
+        takeTurn(battle, 0)
+        const [left, middle, right] = [0, 1, 2].map(i => unitAt(battle, "enemy", i))
+        expect([left.hp, right.hp]).toEqual([90, 90])
+        expect(middle.hp).toBe(100 - 20 + 5) // taunt heals 5%
+        expect([left, middle, right].map(u => u.status.burn)).toEqual([1, 1, 1])
+    })
+
+    it("Blood Tide: a fallen ally gives the Blood King and the 2 strongest others +3 (hard +5)", () => {
+        for (const [hard, gain] of [[false, 3], [true, 5]]) {
+            const battle = battleWith(
+                { 0: hero(100, 10, { hard }), 1: unit(50, 5), 2: unit(50, 8), 3: unit(50, 3), 4: unit(10, 1) },
+                { 0: unit(50, 5) }, { "team:0": ["bloodTide"] })
+            dealDamage(battle, unitAt(battle, "team", 4), 99, null)
+            expect([0, 1, 2, 3].map(i => unitAt(battle, "team", i).strength)).toEqual([10 + gain, 5 + gain, 8 + gain, 3])
+        }
+    })
+
+    it("Apex Pack: +1 per other unit in its row for the others, +3 per other unit for itself", () => {
+        const battle = battleWith({ 0: hero(100, 10), 1: unit(50, 5), 2: unit(50, 5), 4: unit(50, 5) }, { 0: unit(50, 5) },
+            { "team:0": ["apexPack"] })
+        startBattle(battle)
+        expect([0, 1, 2, 4].map(i => unitAt(battle, "team", i).strength)).toEqual([16, 7, 7, 5])
+    })
+
+    it("start phases: a phase 1 summon is there before a phase 2 skill counts the row", () => {
+        const battle = battleWith({ 0: hero(100, 10) }, { 0: unit(50, 5) }, { "team:0": ["apexPack", "bloomSeed"] })
+        startBattle(battle)
+        const [thornling] = summoned(battle, "team")
+        expect(unitAt(battle, "team", 0).strength).toBe(13)
+        expect(thornling).toMatchObject({ row: "front", hp: 13 }) // evolved Thornling 12 + 1
+    })
+
+    it("Endless Legion raises the first 2 fallen allies as evolved Skeletons, Hollow Curse weakens 2 enemies", () => {
+        const battle = battleWith({ 0: hero(100, 10), 1: unit(10, 1), 2: unit(10, 1), 3: unit(10, 1) },
+            { 0: unit(50, 10), 1: unit(50, 10) }, { "team:0": ["hollowCurse", "endlessLegion"] })
+        startBattle(battle)
+        expect(battle.teams[1].map(u => u.status.weaken)).toEqual([2, 2])
+
+        for (const i of [1, 2, 3]) dealDamage(battle, unitAt(battle, "team", i), 99, null)
+        const skeletons = summoned(battle, "team")
+        expect(skeletons.map(s => [s.col, s.hp, s.tokenId])).toEqual([[1, 12, "skeleton"], [2, 12, "skeleton"]])
+        expect(unitAt(battle, "team", 3)).toBeUndefined()
+    })
+
+    it("Endless Legion raises 3 on hard", () => {
+        const battle = battleWith({ 0: hero(100, 10, { hard: true }), 1: unit(10, 1), 2: unit(10, 1), 3: unit(10, 1) },
+            { 0: unit(50, 10) }, { "team:0": ["endlessLegion"] })
+        for (const i of [1, 2, 3]) dealDamage(battle, unitAt(battle, "team", i), 99, null)
+        expect(summoned(battle, "team")).toHaveLength(3)
+    })
+
+    it("Prismatic Breath takes turns: Burn, Poison, Weaken", () => {
+        const battle = battleWith({ 0: hero(100, 1) }, { 0: unit(1000, 1) }, { "team:0": ["prismaticBreath"] })
+        const enemy = unitAt(battle, "enemy", 0)
+        const seen = []
+        for (let i = 0; i < 4; i++) {
+            const before = { ...enemy.status }
+            takeTurn(battle, 0)
+            seen.push(Object.keys(enemy.status).find(s => (enemy.status[s] ?? 0) > (before[s] ?? 0)))
+        }
+        expect(seen).toEqual(["burn", "poison", "weaken", "burn"])
+        expect(enemy.status.weaken).toBe(2)
+    })
+
+    it("Eternal Bloom: Thornlings at the start and per 25% lost, with Thorn Aura on top of their own thorns", () => {
+        const battle = battleWith({ 0: hero(100, 10) }, { 0: unit(50, 5) },
+            { "team:0": ["bloomSeed", "bloomRegrowth", "thornAura"] })
+        startBattle(battle)
+        expect(summoned(battle, "team").map(t => [t.hp, t.status.thorns])).toEqual([[12, 4]])
+
+        dealDamage(battle, unitAt(battle, "team", 0), 25, null)
+        expect(summoned(battle, "team").map(t => [t.hp, t.status.thorns])).toEqual([[12, 4], [12, 4]])
+    })
+
+    it("Grove Mending heals the weakest ally for 10% of its health", () => {
+        const battle = battleWith({ 0: hero(100, 1), 1: unit(100, 1) }, { 0: unit(1000, 1) }, { "team:0": ["groveMending"] })
+        unitAt(battle, "team", 1).hp = 50
+        takeTurn(battle, 0)
+        expect(unitAt(battle, "team", 1).hp).toBe(60)
+    })
+
+    it("Unbreakable taunts and shields + thorns itself and its neighbours; Stone Skin shields per 25% lost", () => {
+        const battle = battleWith({ 0: unit(50, 5), 1: hero(100, 10), 2: unit(50, 5), 3: unit(50, 5) }, { 0: unit(50, 5) },
+            { "team:1": ["unbreakable", "stoneSkin"] })
+        startBattle(battle)
+        const [a, stone, b, c] = [0, 1, 2, 3].map(i => unitAt(battle, "team", i))
+        expect(stone.status).toMatchObject({ taunt: 1, shield: 1, thorns: 2 })
+        expect([a, b].map(u => [u.status.shield, u.status.thorns])).toEqual([[1, 2], [1, 2]])
+        expect(c.status.shield).toBeUndefined()
+
+        stone.status.shield = 0
+        dealDamage(battle, stone, 25, null)
+        expect(stone.status.shield).toBe(1)
+    })
+
+    it("Rivalry: a hero counts as a dragon, wave units (blueprint) don't take part", () => {
+        const dragon = extra => unit(50, 20, { race: "dragon", ...extra })
+        const battle = battleWith({ 0: dragon({ hero: true }), 1: dragon() }, { 0: dragon({ blueprint: true }), 1: dragon({ blueprint: true }) })
+        startBattle(battle)
+        expect(battle.teams[0].map(u => u.strength)).toEqual([19, 19])
+        expect(battle.teams[1].map(u => u.strength)).toEqual([20, 20])
     })
 })

@@ -1,4 +1,4 @@
-import { getCharacterById, getEvoCharacterById, factions } from "../data/characters"
+import { factions } from "../data/characters"
 import { TEAM_SIZE, ROW_SIZE } from './constants'
 import { skillsOf } from './skills/skills'
 import {
@@ -74,6 +74,8 @@ export function battleSnapshot(battle) {
                 image: unit.image,
                 detailImage: unit.detailImage,
                 evolved: unit.evolved,
+                hero: unit.hero ?? false,
+                hard: unit.hard ?? false,
                 kind: unit.kind,
                 isToken: isSummoned(unit),
                 tokenId: unit.tokenId ?? null,
@@ -180,16 +182,9 @@ export async function runBattle({ teams: startTeams, animate, onUpdate, pause, i
     }
 }
 
+// The enemy board of a wave (see getWave in waves.js): 8 slots
 export function createEnemyTeam(wave) {
-    const enemyTeam = Array(TEAM_SIZE).fill(null)
-
-    wave.enemies.forEach(enemy => {
-        enemyTeam[enemy.position] = enemy.evolved
-            ? getEvoCharacterById(enemy.character)
-            : getCharacterById(enemy.character)
-    })
-
-    return enemyTeam
+    return wave.team.map(unit => (unit ? { ...unit } : null))
 }
 
 export function getEnemyFaction(selectedFactions) {

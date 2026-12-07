@@ -29,6 +29,12 @@
   row-gap: var(--space);
 }
 
+.board-aside {
+  width: clamp(70px, 13vw, 140px);
+  display: flex;
+  justify-content: center;
+}
+
 .board-label {
   align-self: center;
   justify-self: end;

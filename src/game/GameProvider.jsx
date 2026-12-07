@@ -1,26 +1,50 @@
-import { useReducer } from "react"
+import { useReducer, useState } from "react"
 import { GameContext } from "./GameContext"
 import { gameReducer, createInitialState } from "./gameReducer"
 import { getTier, getRerollCost } from "./rules"
 import { rollShopOptions } from "./shop"
 import { getEnemyFaction } from "./battle"
 import { STARTING_WAVE } from "./constants"
+import { heroProgress } from "../data/heroes"
+import { blueprintKey } from "../data/waves"
+
+// The battle speed the player chose last (a waiting-time multiplier: 1, 0.5, ...). It is a
+// preference, not game state: kept for the next battles and in localStorage for the next visit.
+const SPEED_KEY = "hold-the-line:battle-speed"
+
+function loadBattleSpeed() {
+    try {
+        const value = Number(localStorage.getItem(SPEED_KEY))
+        return value > 0 ? value : 1
+    } catch {
+        return 1 // no localStorage (private mode, tests)
+    }
+}
 
 export default function GameProvider({ children }) {
     const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState)
-    const tier = getTier(state.wave)
+    const [battleSpeed, setBattleSpeedState] = useState(loadBattleSpeed)
+
+    function setBattleSpeed(multiplier) {
+        setBattleSpeedState(multiplier)
+        try { localStorage.setItem(SPEED_KEY, String(multiplier)) } catch { /* not saved: fine */ }
+    }
+    const tier = getTier(state.wave, state.difficulty)
 
     // Randomness lives here (not in the reducer), so the reducer stays pure and testable.
-    const rollShop = wave => rollShopOptions(state.selectedFactions, getTier(wave))
+    const rollShop = wave => rollShopOptions(state.selectedFactions, getTier(wave, state.difficulty))
 
     const game = {
         ...state,
         tier,
         hasTeam: state.team.some(unit => unit !== null),
         rerollCost: getRerollCost(state.shop),
+        blueprint: blueprintKey(state.difficulty, state.selectedFactions),
+        heroes: heroProgress(state.selectedFactions, state.team, state.bench),
 
         toggleFaction: faction => dispatch({ type: "TOGGLE_FACTION", faction }),
         changeFactionAmount: delta => dispatch({ type: "CHANGE_FACTION_AMOUNT", delta }),
+        setDifficulty: difficulty => dispatch({ type: "SET_DIFFICULTY", difficulty }),
 
         startRun: () => dispatch({
             type: "START_RUN",
@@ -35,6 +59,10 @@ export default function GameProvider({ children }) {
         buyUnit: (shopIndex, to) => dispatch({ type: "BUY_UNIT", shopIndex, to }),
         sellUnit: from => dispatch({ type: "SELL_UNIT", from }),
         moveUnit: (from, to) => dispatch({ type: "MOVE_UNIT", from, to }),
+        forgeHero: heroId => dispatch({ type: "FORGE_HERO", heroId }),
+
+        battleSpeed,
+        setBattleSpeed,
     }
 
     return <GameContext.Provider value={game}>{children}</GameContext.Provider>

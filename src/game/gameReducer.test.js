@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { gameReducer, createInitialState } from "./gameReducer"
-import { getCharacterById, baseCharacters } from "../data/characters"
+import { getCharacterById, getEvoCharacterById, baseCharacters } from "../data/characters"
 import {
     STARTING_GOLD,
     STARTING_WAVE,
@@ -233,6 +233,47 @@ describe("MOVE_UNIT", () => {
     it("ignores moving an empty slot", () => {
         const state = setup()
         expect(reduce(state, { type: "MOVE_UNIT", from: { source: "team", index: 7 }, to: { source: "team", index: 0 } })).toBe(state)
+    })
+})
+
+describe("FORGE_HERO", () => {
+    const team = () => {
+        const t = Array(8).fill(null)
+        t[4] = getEvoCharacterById(49); t[2] = getEvoCharacterById(54); t[6] = getEvoCharacterById(54)
+        return t
+    }
+
+    it("turns the 3 evolved ingredients into the hero, in the first ingredient slot", () => {
+        const next = reduce(stateWith({ team: team() }), { type: "FORGE_HERO", heroId: 107 })
+        expect(next.team[2]).toMatchObject({ name: "Stonefather", hero: true })
+        expect(next.team[4]).toBeNull()
+        expect(next.team[6]).toBeNull()
+    })
+
+    it("ignores a hero whose recipe is not complete", () => {
+        const state = stateWith({ team: team() })
+        expect(reduce(state, { type: "FORGE_HERO", heroId: 101 })).toBe(state)
+    })
+
+    it("sells a hero for 9", () => {
+        const forged = reduce(stateWith({ team: team(), wallet: 0 }), { type: "FORGE_HERO", heroId: 107 })
+        expect(reduce(forged, { type: "SELL_UNIT", from: { source: "team", index: 2 } }).wallet).toBe(9)
+    })
+})
+
+describe("SET_DIFFICULTY", () => {
+    it("starts on normal and accepts only known difficulties", () => {
+        const state = createInitialState()
+        expect(state.difficulty).toBe("normal")
+        expect(reduce(state, { type: "SET_DIFFICULTY", difficulty: "hard" }).difficulty).toBe("hard")
+        expect(reduce(state, { type: "SET_DIFFICULTY", difficulty: "nightmare" })).toBe(state)
+    })
+
+    it("test difficulty: a run starts (and restarts) with 999 gold, the others with the normal gold", () => {
+        const test = stateWith({ selectedFactions: ["human", "elf"], difficulty: "test" })
+        expect(reduce(test, { type: "START_RUN", enemyFaction: "orc", shopOffers: [] }).wallet).toBe(999)
+        expect(reduce({ ...test, wallet: 3 }, { type: "RESTART_RUN", shopOffers: [] }).wallet).toBe(999)
+        expect(reduce(stateWith({ difficulty: "hard" }), { type: "START_RUN", enemyFaction: "orc", shopOffers: [] }).wallet).toBe(STARTING_GOLD)
     })
 })
 

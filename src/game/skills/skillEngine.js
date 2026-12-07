@@ -94,7 +94,15 @@ const SELECTORS = {
     randomFrontAllies: (c, a) => pickRandom(alive(c.allies).filter(u => u.row === "front"), a.count),
     randomInOwnRow: (c, a) => pickRandom(alive(c.allies).filter(u => u.row === c.self.row), a.count),
     randomOthersInOwnRow: (c, a) => pickRandom(alive(c.allies).filter(u => u.row === c.self.row && u !== c.self), a.count),
+    othersInOwnRow: c => alive(c.allies).filter(u => u.row === c.self.row && u !== c.self),
+    selfAndNeighbors: c => [c.self, ...neighbours(c.allies, c.self)],
     weakestAlly: c => alive(c.allies).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp).slice(0, 1),
+    // The strongest other allies that are not summoned (highest strength right now)
+    strongestAllies: (c, a) => alive(c.allies)
+        .filter(u => u !== c.self && !isSummoned(u))
+        .sort((x, y) => strengthOf(y) - strengthOf(x))
+        .slice(0, a.count),
+    summonedAlly: c => living(c.summoned),
 
     // One status, picked at random from all statuses on all enemies (Elemental Attunement)
     enemyAilment: c => {
@@ -142,7 +150,8 @@ const EFFECTS = {
         emit(c.battle, "buff", u, { stat: "strength", amount: n })
     },
 
-    status: (u, n, a, c) => applyStatus(c.battle, u, a.status, n, c.self),
+    // cycle: the statuses take turns, one per time the skill is used (Prismatic Breath)
+    status: (u, n, a, c) => applyStatus(c.battle, u, a.cycle ? a.cycle[(c.uses - 1) % a.cycle.length] : a.status, n, c.self),
     randomAilment: (u, n, a, c) => applyStatus(c.battle, u, pickRandom(AILMENTS)[0], n, c.self),
     intensify: (u, n, a, c) => applyStatus(c.battle, u, c.pickedStatus, n, c.self),
 
@@ -179,17 +188,27 @@ export function applyStatus(battle, unit, status, n, source = null) {
 export function initSkills(unit, skillIds = []) {
     unit.skills = [].concat(skillIds)
     unit.status = {}
-    unit.counters = {}
+    unit.counters = {} // times each skill's trigger happened
+    unit.uses = {} // times each skill was used
+    unit.onceFrom = new Set() // "skill:uid" of the once-only effects this unit already received
     unit.lostHp = 0 // damage taken in total (for quarterHpLost)
     unit.quartersLost = 0
     unit.wasBelowHalf = false
 }
 
-// The actions of a skill as this unit uses them (evolved units use each action's "evo" fields)
+// The actions of a skill as this unit uses them: evolved units use each action's "evo"
+// fields, an enemy hero on hard difficulty its "hard" fields
 export function resolveActions(skill, unit) {
-    return (skill.actions ?? []).map(({ evo, ...action }) => (unit.evolved && evo ? { ...action, ...evo } : action))
+    return (skill.actions ?? []).map(({ evo, hard, ...action }) => ({
+        ...action,
+        ...(unit.evolved && evo),
+        ...(unit.hard && hard),
+    }))
 }
 
+const limitOf = (skill, unit) => (unit.hard && skill.hard?.limit !== undefined ? skill.hard.limit : skill.limit)
+
+// extra.phase (battleStart only): fire only the skills of that phase (no phase = 0)
 export function fireSkills(battle, trigger, unit, extra = {}) {
     // A unit that has fallen only reacts to its own death
     if (unit.hp <= 0 && trigger !== "ownDeath") return
@@ -197,11 +216,13 @@ export function fireSkills(battle, trigger, unit, extra = {}) {
     for (const id of unit.skills) {
         const skill = SKILLS[id]
         if (skill.trigger !== trigger) continue
+        if (extra.phase !== undefined && (skill.phase ?? 0) !== extra.phase) continue
 
-        if (skill.every) {
-            unit.counters[id] = (unit.counters[id] ?? 0) + 1
-            if (unit.counters[id] % skill.every !== 0) continue
-        }
+        unit.counters[id] = (unit.counters[id] ?? 0) + 1
+        if (skill.every && unit.counters[id] % skill.every !== 0) continue
+        const limit = limitOf(skill, unit)
+        if (limit !== undefined && (unit.uses[id] ?? 0) >= limit) continue
+        unit.uses[id] = (unit.uses[id] ?? 0) + 1
 
         const ctx = {
             battle,
@@ -209,21 +230,37 @@ export function fireSkills(battle, trigger, unit, extra = {}) {
             self: unit,
             allies: battle.teams[unit.team],
             enemies: battle.teams[1 - unit.team],
+            uses: unit.uses[id],
             ...extra,
         }
 
         battle.events.push({ type: "skill", unit: positionOf(unit), skill: id, name: skill.name })
         for (const a of resolveActions(skill, unit)) {
-            const targets = SELECTORS[a.target](ctx, a)
+            let targets = SELECTORS[a.target](ctx, a)
+            if (a.once) {
+                const key = `${id}:${unit.uid}`
+                targets = targets.filter(t => !t.onceFrom.has(key))
+                targets.forEach(t => t.onceFrom.add(key))
+            }
             for (const t of targets) EFFECTS[a.effect](t, amount(a, ctx, t), a, ctx)
             ctx.previous = targets
         }
     }
 }
 
+// The order of the start skills: phase 1, the normal ones, phase 2, phase 3
+const START_PHASES = [1, 0, 2, 3]
+
+// Units summoned during the start already used their own start skills when they appeared
 export function fireAll(battle, trigger) {
-    for (const team of battle.teams) {
-        for (const u of alive(team)) fireSkills(battle, trigger, u)
+    const phases = trigger === "battleStart" ? START_PHASES : [undefined]
+    for (const phase of phases) {
+        for (const team of battle.teams) {
+            for (const u of alive(team)) {
+                if (trigger === "battleStart" && isSummoned(u)) continue
+                fireSkills(battle, trigger, u, { phase })
+            }
+        }
     }
 }
 
@@ -337,6 +374,9 @@ function summon(battle, owner, tokenId, at, fallen) {
         team.push(unit)
         emit(battle, "summon", unit, { name: unit.name })
         fireSkills(battle, "battleStart", unit)
+        for (const ally of alive(team)) {
+            if (ally !== unit) fireSkills(battle, "allySummoned", ally, { summoned: unit })
+        }
     }
 }
 
@@ -344,10 +384,11 @@ function summon(battle, owner, tokenId, at, fallen) {
 // Battle rules used by the battle loop
 // ---------------------------------------------------------------------------
 
-// Rivalry: every dragon loses 5% strength per other dragon on its side (at most 30%)
+// Rivalry: every dragon loses 5% strength per other dragon on its side (at most 30%).
+// A hero counts as one dragon; enemy wave units (blueprint) have fixed stats and don't take part.
 export function applyRivalry(battle) {
     for (const team of battle.teams) {
-        const dragons = alive(team).filter(u => u.race === "dragon" && !isSummoned(u))
+        const dragons = alive(team).filter(u => u.race === "dragon" && !isSummoned(u) && !u.blueprint)
         const loss = Math.min(0.3, 0.05 * (dragons.length - 1))
         if (loss <= 0) continue
         for (const dragon of dragons) {

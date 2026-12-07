@@ -50,6 +50,24 @@
   font-size: clamp(16px, 3vh, 22px);
 }
 
+.faction-amount-divider {
+  align-self: stretch;
+  width: 2px;
+  background: var(--c-wood-edge);
+}
+
+.difficulty {
+  display: flex;
+  gap: 8px;
+}
+
+.faction-amount .difficulty-option {
+  width: auto;
+  padding: 0 14px;
+  font-size: clamp(13px, 2.4vh, 16px);
+  text-transform: capitalize;
+}
+
 .faction-amount-of {
   color: #8f7a5a;
 }

@@ -13,7 +13,9 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 // Runs one battle when the page opens and reports the result: "won", "revived" (the first loss
 // of the run: back to the market for the same wave), "lost" or "victory".
 export function useBattle(boardRef) {
-    const { team, enemyFactions, wave, blueprint, winBattle, revive, reviveUsed, battleSpeed, setBattleSpeed } = useGame()
+    const {
+        team, enemyFactions, wave, blueprint, winBattle, revive, reviveUsed, battleSpeed, setBattleSpeed, recordUsed, recordWin,
+    } = useGame()
 
     // The battle is fought with the situation at the moment the page opens
     const [setup] = useState(() => {
@@ -56,9 +58,14 @@ export function useBattle(boardRef) {
             winBattle(setup.reward)
             setResult("won")
         } else {
+            recordWin(setup.teams.team) // the line-up of the won run: evolved units lose their silver frame
             setResult("victory")
         }
     })
+
+    // Every unit that goes into battle is unlocked in the glossary
+    const unlockLineUp = useEffectEvent(() => recordUsed(setup.teams.team))
+    useEffect(() => unlockLineUp(), [setup])
 
     useEffect(() => {
         let cancelled = false

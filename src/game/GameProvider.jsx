@@ -7,6 +7,7 @@ import { getEnemyFactions } from "./battle"
 import { STARTING_WAVE, enemyFactionCount } from "./constants"
 import { heroProgress } from "../data/heroes"
 import { blueprintKey } from "../data/waves"
+import { loadCollection, saveCollection, withUsed, withWon } from "./collection"
 
 // The battle speed the player chose last (a waiting-time multiplier: 1, 0.5, ...). It is a
 // preference, not game state: kept for the next battles and in localStorage for the next visit.
@@ -24,6 +25,16 @@ function loadBattleSpeed() {
 export default function GameProvider({ children }) {
     const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState)
     const [battleSpeed, setBattleSpeedState] = useState(loadBattleSpeed)
+    // The glossary collection (see collection.js): kept in localStorage, between runs and visits
+    const [collection, setCollection] = useState(loadCollection)
+
+    function updateCollection(change) {
+        setCollection(current => {
+            const next = change(current)
+            if (next !== current) saveCollection(next)
+            return next
+        })
+    }
 
     function setBattleSpeed(multiplier) {
         setBattleSpeedState(multiplier)
@@ -77,6 +88,11 @@ export default function GameProvider({ children }) {
 
         battleSpeed,
         setBattleSpeed,
+
+        collection,
+        recordUsed: team => updateCollection(current => withUsed(current, team)),
+        recordWin: team => updateCollection(current => withWon(current, team)),
+        toggleShowAll: () => updateCollection(current => ({ ...current, showAll: !current.showAll })),
     }
 
     return <GameContext.Provider value={game}>{children}</GameContext.Provider>

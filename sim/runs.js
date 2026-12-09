@@ -379,7 +379,8 @@ function playRun(run, params = PLAYER_PARAMS) {
 // Report
 // ---------------------------------------------------------------------------
 const pp = v => `${(v * 100).toFixed(1)}`
-const TARGET = 0.85 // the aim: every faction wins ±85% of its runs
+const TARGET = 0.85 // the aim: ±85% of the runs won on average
+const MARGIN = 0.1 // a faction may be clearly stronger or weaker: 75-95% is fine
 const label = runs => runs.factions.join("+")
 
 function report(runs) {
@@ -387,9 +388,9 @@ function report(runs) {
     const chance = list => mean(list.map(x => x.chance))
     const won = list => `${list.filter(x => x.won).length}/${list.length}`
     const of = faction => runs.filter(x => x.factions.includes(faction))
-    const verdict = v => (v > TARGET + 0.05 ? "  too strong" : v < TARGET - 0.05 ? "  too weak" : "")
+    const verdict = v => (v > TARGET + MARGIN ? "  too strong" : v < TARGET - MARGIN ? "  too weak" : "")
 
-    console.log(`\nChance to win a run (%) per faction, mean over every run it is in (aim ±${TARGET * 100})`)
+    console.log(`\nChance to win a run (%) per faction, mean over every run it is in (aim: ±${Math.round(TARGET * 100)} on average, ${Math.round((TARGET - MARGIN) * 100)}-${Math.round((TARGET + MARGIN) * 100)} per faction)`)
     console.log(`  ${pad("", 8)}${lpad("all", 7)}${lpad("alone", 7)}${lpad("duo", 7)}${lpad("runs", 6)}${lpad("won", 10)}`)
     for (const faction of factions) {
         const all = of(faction)

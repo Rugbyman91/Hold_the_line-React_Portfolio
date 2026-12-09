@@ -79,10 +79,10 @@ describe("getWave", () => {
 })
 
 describe("gold", () => {
-    it("starts with the gold of wave 1 and adds up to 214 by wave 20 in every set", () => {
+    it("starts with the gold of wave 1 and adds up to 233 (normal) or 214 (hard) by wave 20", () => {
         for (const key of BLUEPRINT_KEYS) {
             expect(STARTING_GOLD).toBe(waveGold(key)[0])
-            expect(waveGold(key).reduce((sum, gold) => sum + gold, 0)).toBe(214)
+            expect(waveGold(key).reduce((sum, gold) => sum + gold, 0)).toBe(key.startsWith("normal") ? 233 : 214)
         }
     })
 

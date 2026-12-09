@@ -34,12 +34,12 @@ export const raceModifiers = {
 // 1 = untouched. Found with the balance simulation (npm run sim -- --tune).
 export const tierMultipliers = {
   human: { 1: 0.87, 2: 1.0, 3: 0.7, 4: 1.21 },
-  elf: { 1: 0.78, 2: 1.16, 3: 1.0, 4: 1.28 },
+  elf: { 1: 0.78, 2: 1.16, 3: 1.0, 4: 1.25 },
   undead: { 1: 1.05, 2: 0.9, 3: 1.0, 4: 1.04 },
-  orc: { 1: 1.17, 2: 0.98, 3: 0.91, 4: 0.9 },
+  orc: { 1: 1.17, 2: 0.98, 3: 0.91, 4: 0.95 },
   beast: { 1: 1.25, 2: 0.93, 3: 0.92, 4: 1.0 },
-  dwarf: { 1: 1.16, 2: 0.94, 3: 1.0, 4: 0.98 },
-  dragon: { 1: 0.75, 2: 1.05, 3: 1.45, 4: 0.7 },
+  dwarf: { 1: 1.16, 2: 0.94, 3: 1.03, 4: 1.06 },
+  dragon: { 1: 0.64, 2: 0.85, 3: 1.18, 4: 0.6 },
 };
 
 export const characterDefinitions = [

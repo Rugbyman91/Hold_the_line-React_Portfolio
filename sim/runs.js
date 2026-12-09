@@ -7,6 +7,8 @@
 //   - shop: 3 offers from rollShopOptions (the tiers unlocked at that wave), the first reroll of a
 //     round is free, then 1 gold; bought offers are gone until the next roll;
 //   - team 8 + bench 5; 3 base copies merge into an evolved one; selling pays sellValue;
+//   - evolution reward: every merge offers 3 free base units (rollEvolutionReward: one tier higher,
+//     hero ingredients after a tier 4 merge) or the gold; a free unit can merge again;
 //   - a lost battle ends the run (the game has no extra lives).
 //
 // The player model (an "expert" that knows the waves):
@@ -21,6 +23,8 @@
 //     It sells what is worth least to make room or to afford priorities 1, 2 and 4.
 //     When nothing is worth buying, it rerolls (the first one free, then a limited number).
 //     Strength of a unit = √(hp × strength); the 8 strongest fight.
+//   - evolution reward: the offer it would most like to buy (same priority list, price ignored);
+//     the gold only if it wants none of them.
 //   - line-up: chooses the places with real battles against the next wave
 //     (a few rules of thumb, then swaps that win more often).
 //
@@ -45,9 +49,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildRoster, factions } from "../src/data/characters"
 import { getWave, waveGold, blueprintKey } from "../src/data/waves"
-import { rollShopOptions } from "../src/game/shop"
+import { rollShopOptions, rollEvolutionReward } from "../src/game/shop"
 import { getTier } from "../src/game/rules"
-import { TEAM_SIZE, ROW_SIZE, BENCH_SIZE, REROLL_COST, FINAL_WAVE } from "../src/game/constants"
+import { TEAM_SIZE, ROW_SIZE, BENCH_SIZE, REROLL_COST, FINAL_WAVE, EVOLUTION_REWARD_GOLD } from "../src/game/constants"
 import { seed, fight, mean, pad, lpad, writeCsv as writeCsvTo, progress } from "./lib"
 
 // ---------------------------------------------------------------------------
@@ -164,6 +168,27 @@ function makeRoom(units, gold, c, sellUpTo) {
     return { units: next, gold }
 }
 
+// Adds a bought (or rewarded) character to the state; a merge brings the evolution reward:
+// the option the player wants most (wish with the price ignored), or the gold if it wants none.
+// The reward always fits: a merge frees 2 places.
+function gain(state, character, faction, params) {
+    const merges = looseCopies(state.units, character.id) === 2
+    state.units = withBought(state.units, character)
+    if (!merges) return
+
+    const options = rollEvolutionReward(character, [faction], baseCharacters)
+        .map(c => ({ c, w: wish(state.units, Infinity, c, params) }))
+        .filter(o => o.w)
+    if (!options.length) {
+        state.gold += EVOLUTION_REWARD_GOLD
+        state.rewardGold += 1
+        return
+    }
+    const best = options.reduce((a, b) => (b.w.priority < a.w.priority || (b.w.priority === a.w.priority && b.w.score > a.w.score) ? b : a))
+    state.rewardUnits += 1
+    gain(state, best.c, faction, params)
+}
+
 // Winrate of units against the wave with the best rule-of-thumb line-up (a quick check in the shop)
 function quickRate(units, enemy, seeds) {
     const characters = lineUpOf(units).fielded.map(statsOf)
@@ -215,8 +240,9 @@ function shopRound(state, playerFaction, wave, params, perfect, enemy, nextSeed)
 
         if (best) {
             if (process.env.TRACE && wave === Number(process.env.TRACE)) console.log(`w${wave} buy ${best.c.name} p${best.w.priority} gold ${state.gold} sold [${state.units.filter(u => !best.room.units.includes(u)).map(u => statsOf(u).name)}] -> ${withBought(best.room.units, best.c).map(u => statsOf(u).name)}`)
-            state.units = withBought(best.room.units, best.c)
+            state.units = best.room.units
             state.gold = best.room.gold - best.c.price
+            gain(state, best.c, playerFaction, params)
             if (!perfect) offers[best.index] = null
             continue
         }
@@ -302,7 +328,7 @@ function playRun(playerFaction, enemyFaction, runSeed, perfect, params = PLAYER_
     let stream = Math.imul(runSeed >>> 0, 2654435761) >>> 0
     const nextSeed = () => { stream = (Math.imul(stream ^ (stream >>> 16), 0x45d9f3b) + 0x9E3779B9) >>> 0; return stream }
 
-    const state = { units: [], gold: gold[0], rerolls: 0 }
+    const state = { units: [], gold: gold[0], rerolls: 0, rewardUnits: 0, rewardGold: 0 }
     const waves = []
     let alive = true
 
@@ -329,7 +355,7 @@ function playRun(playerFaction, enemyFaction, runSeed, perfect, params = PLAYER_
     }
 
     const chance = waves.reduce((product, w) => product * w.p, 1)
-    return { waves, chance, won: alive, rerolls: state.rerolls }
+    return { waves, chance, won: alive, rerolls: state.rerolls, rewardUnits: state.rewardUnits, rewardGold: state.rewardGold }
 }
 
 // ---------------------------------------------------------------------------
@@ -405,7 +431,7 @@ function report(results, perfect) {
     for (const player of PLAYERS) {
         const runs = results.filter(r => r.player === player).flatMap(r => r.runs)
         const at = w => `${mean(runs.map(x => x.waves[w - 1].fielded)).toFixed(1)}/${mean(runs.map(x => x.waves[w - 1].evolved)).toFixed(1)}`
-        console.log(`  ${pad(player, 8)} ${[5, 10, 15, 20].map(w => `w${w} ${at(w)}`).join("   ")}   rerolls/run ${mean(runs.map(x => x.rerolls)).toFixed(0)}`)
+        console.log(`  ${pad(player, 8)} ${[5, 10, 15, 20].map(w => `w${w} ${at(w)}`).join("   ")}   rerolls/run ${mean(runs.map(x => x.rerolls)).toFixed(0)}   rewards/run: unit ${mean(runs.map(x => x.rewardUnits)).toFixed(1)}, gold ${mean(runs.map(x => x.rewardGold)).toFixed(1)}`)
     }
 
     writeCsv(`${mode}_matchups`, ["player", "enemy", "runs", "chance_mean", "chance_best", "won_runs"],
@@ -431,7 +457,7 @@ if (EMIT) {
     writeFileSync(EMIT, JSON.stringify(Object.fromEntries(SHOP_MODES.map(mode => [mode, runMatchups(mode === "perfect")]))))
 } else {
     console.log(`Run simulation, difficulty ${DIFFICULTY}${QUICK ? " (quick)" : ""}, seed ${SEED}`)
-    console.log(`Player: 1 faction, base + evolved only (no hero). ${RUNS} runs per matchup; ${N_PLACE} battles per line-up, ${N_CHECK} for the winrate per wave`)
+    console.log(`Player: 1 faction, base + evolved only (no hero), with the evolution reward. ${RUNS} runs per matchup; ${N_PLACE} battles per line-up, ${N_CHECK} for the winrate per wave`)
     console.log(`Gold per wave (${blueprintKey(DIFFICULTY, ["orc"])}): ${waveGold(blueprintKey(DIFFICULTY, ["orc"])).join(" ")}`)
     console.log(`Player model: ${JSON.stringify(PLAYER_PARAMS)}`)
     const started = Date.now()

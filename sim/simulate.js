@@ -16,7 +16,8 @@ import { buildRoster, factions } from "../src/data/characters"
 import { waveBlueprints, waveGold, getWave, BLUEPRINT_KEYS } from "../src/data/waves"
 import { skillsOf, SKILLS } from "../src/game/skills/skills"
 import { getTier } from "../src/game/rules"
-import { TEAM_SIZE, ROW_SIZE } from "../src/game/constants"
+import { rollEvolutionReward } from "../src/game/shop"
+import { TEAM_SIZE, ROW_SIZE, EVOLUTION_REWARD_GOLD } from "../src/game/constants"
 import { seed, pick, fight, mean, sd, pct, pad, lpad, counter, add, rate, writeCsv as writeCsvTo, progress } from "./lib"
 
 // ---------------------------------------------------------------------------
@@ -79,13 +80,21 @@ function buyTeam(roster, teamFactions, wave, { forced = null, budget = budgetAt(
     const statsOf = u => (u.evolved ? roster.evolved[u.id] : roster.byId[u.id])
     const sellValue = u => statsOf(u).sellValue
 
+    // 3 equal -> evolved, and the evolution reward (like in the game): a free unit, picked like a
+    // purchase (one you already have 3x as likely), or the gold if no unit fits. A reward can merge again.
+    function gain(character) {
+        units.push({ id: character.id, evolved: false })
+        if (loose(character.id) < 3) return
+        for (let k = 0; k < 3; k++) units.splice(units.findIndex(u => u.id === character.id && !u.evolved), 1)
+        units.push({ id: character.id, evolved: true })
+
+        const options = rollEvolutionReward(character, teamFactions, roster.base)
+        if (!options.length || units.length >= TEAM_SIZE) gold += EVOLUTION_REWARD_GOLD
+        else gain(pick(options.flatMap(c => (owned(c.id) ? [c, c, c] : [c]))))
+    }
     function buy(character) {
         gold -= character.price
-        units.push({ id: character.id, evolved: false })
-        if (loose(character.id) >= 3) { // 3 equal -> evolved
-            for (let k = 0; k < 3; k++) units.splice(units.findIndex(u => u.id === character.id && !u.evolved), 1)
-            units.push({ id: character.id, evolved: true })
-        }
+        gain(character)
     }
     function sell(unit) {
         gold += sellValue(unit)

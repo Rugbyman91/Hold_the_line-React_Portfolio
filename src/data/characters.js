@@ -94,17 +94,15 @@ export function getEvoCharacterById(id) {
 
 const imageCache = {};
 
+// Only the small card images (shop, boards, glossary). The large detail images load when a
+// detail is opened: preloading all of them took ±20 MB (as PNG ±180 MB) and pushed the cards
+// and the opened detail to the back of the queue.
 function preloadImages() {
   // Image only exists in the browser (not in Node/Vitest).
   if (typeof Image === "undefined") return;
 
   gameData.characterDefinitions.forEach((character) => {
-    const images = [
-      character.image,
-      character.detailImage,
-      character.evoImage,
-      character.evoDetailImage,
-    ];
+    const images = [character.image, character.evoImage];
 
     images.forEach((src) => {
       if (!src) return;

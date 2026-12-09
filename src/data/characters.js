@@ -20,7 +20,7 @@ export function buildRoster(data = gameData) {
     return {
       hp: Math.round(hp * factor),
       strength: Math.round(strength * factor),
-      price: evolved ? undefined : basePrice[classData.tier] + raceData.priceMod,
+      price: evolved ? undefined : basePrice[classData.tier] + raceData.priceMod + (raceData.tierPriceMod?.[classData.tier] ?? 0),
       tier: classData.tier,
     };
   }

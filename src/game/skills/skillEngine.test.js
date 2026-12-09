@@ -330,7 +330,7 @@ describe("triggers", () => {
         unitAt(battle, "team", 1).maxHp = 100
         fireSkills(battle, "onTurn", unitAt(battle, "team", 0))
 
-        expect(unitAt(battle, "team", 1).hp).toBe(70) // 50 + 20% of 100
+        expect(unitAt(battle, "team", 1).hp).toBe(65) // 50 + 15% of 100
     })
 })
 
@@ -538,7 +538,7 @@ describe("elf and dragon skills", () => {
         }
     })
 
-    it("Radiance: while the guardian stands, a hurt ally heals 8% of its max health after attacking", () => {
+    it("Radiance: while the guardian stands, a hurt ally heals 5% of its max health after attacking", () => {
         const battle = battleWith({ 0: unit(100, 5), 4: unit(100, 1) }, { 0: unit(500, 1) }, { "team:4": ["radiance"] })
         const fighter = unitAt(battle, "team", 0)
 
@@ -549,7 +549,7 @@ describe("elf and dragon skills", () => {
         takeTurn(battle, 0) // the unhurt guardian attacks: nobody heals
         expect(fighter.hp).toBe(50)
         takeTurn(battle, 0) // the hurt fighter attacks
-        expect(fighter.hp).toBe(58)
+        expect(fighter.hp).toBe(55)
 
         unitAt(battle, "team", 4).hp = 0
         fighter.hp = 50
@@ -557,13 +557,13 @@ describe("elf and dragon skills", () => {
         expect(fighter.hp).toBe(50)
     })
 
-    it("Radiances add up to at most 24% per attack", () => {
+    it("Radiances add up to at most 20% per attack", () => {
         const battle = battleWith({ 0: unit(100, 5), 4: unit(100, 1, { evolved: true }), 5: unit(100, 1, { evolved: true }), 6: unit(100, 1) },
             { 0: unit(500, 1) }, { "team:4": ["radiance"], "team:5": ["radiance"], "team:6": ["radiance"] })
         const fighter = unitAt(battle, "team", 0)
         fighter.hp = 50
         takeTurn(battle, 0)
-        expect(fighter.hp).toBe(74) // 12% + 12% (+ 8% capped away)
+        expect(fighter.hp).toBe(70) // 10% + 10% (+ 5% capped away)
     })
 
     it("Fey Ring grows a Thornling in the place of each fallen ally, at most 3 times", () => {
@@ -576,9 +576,16 @@ describe("elf and dragon skills", () => {
         expect(thornlings.map(u => u.col).sort()).toEqual([0, 1, 2])
     })
 
-    it("the Feycaller has 8 extra health (42, evolved 86)", async () => {
-        const { baseCharacters, evolutionCharacters } = await import("../../data/characters")
-        expect(baseCharacters.find(c => c.id === 48).hp).toBe(42)
-        expect(evolutionCharacters.find(c => c.id === 48).hp).toBe(86)
+    it("the Feycaller has 8 extra health, before the evolution factor", async () => {
+        const { buildRoster } = await import("../../data/characters")
+        const data = await import("../../data/characterData")
+        const without = buildRoster({
+            ...data, characterDefinitions: data.characterDefinitions.map(c => (c.id === 48 ? { ...c, hpBonus: 0 } : c)),
+        })
+        const roster = buildRoster()
+        const hp = list => list.find(c => c.id === 48).hp
+        const { evoFactor } = data.classStats.summoner
+        expect(hp(roster.baseCharacters)).toBe(hp(without.baseCharacters) + 8)
+        expect(hp(roster.evolutionCharacters)).toBe(Math.round(hp(roster.baseCharacters) * evoFactor))
     })
 })

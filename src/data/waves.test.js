@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { getWave, waveBlueprints, waveReward, waveGold, blueprintKey, BLUEPRINT_KEYS, factionFactor } from "./waves"
+import { getWave, waveBlueprints, waveReward, waveGold, blueprintKey, BLUEPRINT_KEYS, factionFactor, factionFactorFor } from "./waves"
 import { factions } from "./characters"
 import { heroDefinitions } from "./heroes"
 import { FINAL_WAVE, STARTING_GOLD } from "../game/constants"
@@ -17,10 +17,10 @@ describe("blueprintKey", () => {
 describe("getWave", () => {
     it("builds wave 1 with the faction correction", () => {
         const wave = getWave(1, "human", "normal_std")
-        const f = factionFactor[0].human
+        const f = factionFactorFor(1, "human", "normal_std")
         const [, , , hp, strength] = waveBlueprints.normal_std.waves[0].units[0]
 
-        expect(wave).toMatchObject({ id: 1, gold: 4 })
+        expect(wave).toMatchObject({ id: 1, gold: 6 })
         expect(wave.team[0]).toMatchObject({
             id: 1, class: "knight", evolved: false, blueprint: true,
             hp: Math.round(hp * f), strength: Math.round(strength * f),
@@ -30,7 +30,9 @@ describe("getWave", () => {
 
     it("uses the faction block of the wave, and the set's wave 20 factor", () => {
         const [, className, , hp] = waveBlueprints.normal_std.waves[10].units[0] // wave 11, block 2
-        expect(getWave(11, "beast", "normal_std").team[0]).toMatchObject({ class: className, hp: Math.round(hp * factionFactor[2].beast) })
+        expect(getWave(11, "beast", "normal_std").team[0]).toMatchObject({ class: className, hp: Math.round(hp * factionFactorFor(11, "beast", "normal_std")) })
+        expect(factionFactorFor(11, "beast", "normal_std")).toBeCloseTo(factionFactor[2].beast
+            * waveBlueprints.normal_std.scale * (waveBlueprints.normal_std.factionScale.beast ?? 1))
 
         const paladin = waveBlueprints.hard_he.waves[19].units[0]
         expect(getWave(20, "dwarf", "hard_he").team[0].hp)
@@ -77,10 +79,10 @@ describe("getWave", () => {
 })
 
 describe("gold", () => {
-    it("starts with the gold of wave 1 and adds up to 212 by wave 20 in every set", () => {
+    it("starts with the gold of wave 1 and adds up to 214 by wave 20 in every set", () => {
         for (const key of BLUEPRINT_KEYS) {
             expect(STARTING_GOLD).toBe(waveGold(key)[0])
-            expect(waveGold(key).reduce((sum, gold) => sum + gold, 0)).toBe(212)
+            expect(waveGold(key).reduce((sum, gold) => sum + gold, 0)).toBe(214)
         }
     })
 

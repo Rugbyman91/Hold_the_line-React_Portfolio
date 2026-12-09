@@ -1,10 +1,11 @@
 import { baseCharacters, getEvoCharacterById } from "../data/characters"
 import { heroDefinitions } from "../data/heroes"
-import { SHOP_SIZE, MAX_TIER, REWARD_CHOICES } from "./constants"
+import { shopSize, MAX_TIER, REWARD_CHOICES, OWNED_SHOP_WEIGHT } from "./constants"
 
-// Returns SHOP_SIZE random base characters from the selected factions, limited to the current tier.
+// Returns shopSize(factions) random base characters from the selected factions, limited to the current tier.
+// Characters in owned (ids of the player's non-evolved units) are OWNED_SHOP_WEIGHT times as likely.
 // While tier < 2 a knight is guaranteed, so a new run always has a frontliner available.
-export function rollShopOptions(selectedFactions, tier, pool = baseCharacters) {
+export function rollShopOptions(selectedFactions, tier, pool = baseCharacters, owned = []) {
     const factionCharacters = pool.filter(
         character =>
             selectedFactions.includes(character.race) &&
@@ -16,23 +17,29 @@ export function rollShopOptions(selectedFactions, tier, pool = baseCharacters) {
     }
 
     const options = []
+    const size = shopSize(selectedFactions.length)
+    const weightOf = character => (owned.includes(character.id) ? OWNED_SHOP_WEIGHT : 1)
+    const totalWeight = factionCharacters.reduce((sum, character) => sum + weightOf(character), 0)
 
-    for (let i = 0; i < SHOP_SIZE; i++) {
-        const randomIndex = Math.floor(Math.random() * factionCharacters.length)
-        options.push(factionCharacters[randomIndex])
+    for (let i = 0; i < size; i++) {
+        let roll = Math.random() * totalWeight
+        options.push(factionCharacters.find(character => (roll -= weightOf(character)) < 0) ?? factionCharacters.at(-1))
     }
 
     if (tier < 2 && !options.some(char => char.class === "knight")) {
         const knight = factionCharacters.find(char => char.class === "knight")
 
         if (knight) {
-            const randomSlot = Math.floor(Math.random() * SHOP_SIZE)
+            const randomSlot = Math.floor(Math.random() * size)
             options[randomSlot] = knight
         }
     }
 
     return options
 }
+
+// The ids of the player's non-evolved units (team + bench), for rollShopOptions
+export const ownedIds = (team, bench) => [...team, ...bench].filter(unit => unit && !unit.evolved).map(unit => unit.id)
 
 // True when the player already has 2 loose copies of the character: one more evolves it
 export function wouldEvolve(characterId, team, bench) {

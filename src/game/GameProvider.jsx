@@ -2,7 +2,7 @@ import { useReducer, useState } from "react"
 import { GameContext } from "./GameContext"
 import { gameReducer, createInitialState } from "./gameReducer"
 import { getTier, getRerollCost } from "./rules"
-import { rollShopOptions, rollEvolutionReward, wouldEvolve } from "./shop"
+import { rollShopOptions, rollEvolutionReward, wouldEvolve, ownedIds } from "./shop"
 import { getEnemyFaction } from "./battle"
 import { STARTING_WAVE } from "./constants"
 import { heroProgress } from "../data/heroes"
@@ -32,7 +32,9 @@ export default function GameProvider({ children }) {
     const tier = getTier(state.wave, state.difficulty)
 
     // Randomness lives here (not in the reducer), so the reducer stays pure and testable.
-    const rollShop = wave => rollShopOptions(state.selectedFactions, getTier(wave, state.difficulty))
+    // A new run starts with nothing owned; later rolls favour the characters the player has copies of
+    const rollShop = (wave, owned = ownedIds(state.team, state.bench)) =>
+        rollShopOptions(state.selectedFactions, getTier(wave, state.difficulty), undefined, owned)
     // The reward options, rolled in advance when this character would complete an evolution
     const rewardFor = character => (character && wouldEvolve(character.id, state.team, state.bench)
         ? rollEvolutionReward(character, state.selectedFactions)
@@ -53,9 +55,9 @@ export default function GameProvider({ children }) {
         startRun: () => dispatch({
             type: "START_RUN",
             enemyFaction: getEnemyFaction(state.selectedFactions),
-            shopOffers: rollShop(STARTING_WAVE),
+            shopOffers: rollShop(STARTING_WAVE, []),
         }),
-        restartRun: () => dispatch({ type: "RESTART_RUN", shopOffers: rollShop(STARTING_WAVE) }),
+        restartRun: () => dispatch({ type: "RESTART_RUN", shopOffers: rollShop(STARTING_WAVE, []) }),
         resetGame: () => dispatch({ type: "RESET_GAME" }),
         winBattle: reward => dispatch({ type: "BATTLE_WON", reward, shopOffers: rollShop(state.wave + 1) }),
 

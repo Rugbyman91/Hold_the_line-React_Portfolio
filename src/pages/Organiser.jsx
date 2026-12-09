@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useGame } from '../game/GameContext'
 import { useUnitControls } from '../hooks/useUnitControls'
-import { SHOP_SIZE, BENCH_SIZE } from '../game/constants'
+import { shopSize, BENCH_SIZE } from '../game/constants'
 import Board from '../components/Board'
 import CharacterSlot from '../components/CharacterSlot'
 import CharacterDetail from '../components/CharacterDetail'
@@ -21,7 +21,7 @@ const ROW_LABELS = [
 export default function Organiser(){
 
     const {
-        team, bench, shop, hasTeam, rerollCost, heroes, forgeHero, reward, chooseReward, takeRewardGold, evolvesWith,
+        team, bench, shop, selectedFactions, hasTeam, rerollCost, heroes, forgeHero, reward, chooseReward, takeRewardGold, evolvesWith,
     } = useGame()
     const {
         startDrag, drop, tap, selected, selectedUnit, canSell, sellSelected, reroll, detailUnit, closeDetail,
@@ -84,7 +84,7 @@ export default function Organiser(){
                         )}
                     </div>
                     <div className="slot-row-center">
-                        {renderSlots(SHOP_SIZE, shop.offers, "shop", { showPrice: true })}
+                        {renderSlots(shopSize(selectedFactions.length), shop.offers, "shop", { showPrice: true })}
                     </div>
                     <div className="slot-row-right">
                         <button className="forged forged--chip reroll" onClick={reroll} aria-label={`Reroll the market (${rerollCost} gold)`}>

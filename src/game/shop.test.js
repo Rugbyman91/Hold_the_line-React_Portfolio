@@ -3,7 +3,7 @@ import { rollShopOptions, checkUpgrade, wouldEvolve, rollEvolutionReward } from 
 import { getCharacterById, baseCharacters } from "../data/characters"
 import { heroDefinitions } from "../data/heroes"
 import { createEmptyTeam, createEmptyBench } from "./rules"
-import { SHOP_SIZE } from "./constants"
+import { shopSize } from "./constants"
 
 afterEach(() => {
     vi.restoreAllMocks()
@@ -27,8 +27,22 @@ describe("rollShopOptions", () => {
         }
     })
 
-    it(`always offers ${SHOP_SIZE} options`, () => {
-        expect(rollShopOptions(["human", "orc"], 2, pool)).toHaveLength(SHOP_SIZE)
+    it("offers characters the player has copies of more often", () => {
+        const owned = pool.filter(c => c.race === "human" && c.tier === 1).map(c => c.id).slice(0, 1)
+        let hits = 0
+        const rolls = 3000
+        for (let i = 0; i < rolls; i++) hits += rollShopOptions(["human", "orc"], 2, pool, owned).filter(c => c.id === owned[0]).length
+        const share = hits / (rolls * 4)
+        const plain = 1 / pool.filter(c => ["human", "orc"].includes(c.race) && c.tier <= 2).length
+        expect(share).toBeGreaterThan(plain * 1.5)
+    })
+
+    it("offers 3 options with 1 faction, 4 from 2 factions, 5 from 4 factions", () => {
+        expect(rollShopOptions(["human"], 2, pool)).toHaveLength(3)
+        expect(rollShopOptions(["human", "orc"], 2, pool)).toHaveLength(4)
+        expect(rollShopOptions(["human", "orc", "elf"], 2, pool)).toHaveLength(4)
+        expect(rollShopOptions(["human", "orc", "elf", "dwarf"], 2, pool)).toHaveLength(5)
+        expect(shopSize(5)).toBe(5)
     })
 
     it("returns an empty shop when no character matches", () => {

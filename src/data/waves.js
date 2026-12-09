@@ -2,13 +2,15 @@ import { characterDefinitions } from "./characterData";
 import { getCharacterById, getEvoCharacterById } from "./characters";
 import { getHeroByRace } from "./heroes";
 
-// Enemy waves (BLUEPRINTS-HEROES.md). There are 4 sets of waves: difficulty normal/hard ×
+// Enemy waves (rules: Extra/SIMULATIE.md §12). There are 4 sets of waves: difficulty normal/hard ×
 // variant "he" (the player plays human and/or elf) or "std" (everyone else).
 //
 // A unit is [slot, class, evolved (0/1), hp, strength]; slot F0-F3 = front row, B0-B3 = back row.
 // The stats are fixed and the same for every faction, apart from a small faction correction:
 //   waves 1-19: × factionFactor[block][enemy faction] (blocks: waves 1-5, 6-10, 11-15, 16-19)
 //   wave 20:    × wave20Factor[enemy faction] of the set
+//   every wave: × the set's scale and its factionScale[enemy faction] (default 1; tuned with the
+//               run simulation, normal sets only, so hard keeps its own tuning)
 // Name, art and skill come from the enemy faction's character of that class; class "hero" is
 // the faction's hero (with the hard skill values on hard). Race and tier tuning and Rivalry
 // don't apply to wave units.
@@ -17,14 +19,16 @@ import { getHeroByRace } from "./heroes";
 export const factionFactor = [ // [waves 1-5, 6-10, 11-15, 16-19][faction]
   {human:1.02,orc:1,beast:1.06,undead:0.94,dragon:1.01,elf:0.96,dwarf:1.01},
   {human:0.96,orc:1.01,beast:1.03,undead:0.95,dragon:1.05,elf:1,dwarf:1.02},
-  {human:0.96,orc:0.99,beast:1.04,undead:1.01,dragon:1.05,elf:0.96,dwarf:1.01},
-  {human:0.94,orc:0.99,beast:1.08,undead:1.02,dragon:1.01,elf:1,dwarf:1},
+  {human:0.96,orc:0.99,beast:1.04,undead:1.01,dragon:1.05,elf:0.94,dwarf:1.01},
+  {human:0.94,orc:0.99,beast:1.08,undead:1.02,dragon:1.01,elf:0.93,dwarf:1},
 ];
 export const waveBlueprints = {
   normal_std: {
-    wave20Factor: {human:0.8,orc:1.06,beast:1.21,undead:1.13,dragon:1.13,elf:0.96,dwarf:0.94},
+    scale: 1.045,
+    factionScale: {human:0.98,elf:0.97,dwarf:1.02,orc:1.01,beast:1.03,undead:1.01,dragon:0.97},
+    wave20Factor: {human:0.8,orc:1.06,beast:1.21,undead:1.13,dragon:1.13,elf:0.89,dwarf:0.94},
     waves: [
-      { id: 1, gold: 4, units: [["F0","knight",0,45,16]] },
+      { id: 1, gold: 6, units: [["F0","knight",0,45,16]] },
       { id: 2, gold: 4, units: [["F0","knight",0,42,16], ["F1","knight",0,42,16]] },
       { id: 3, gold: 6, units: [["F0","knight",0,48,17], ["F1","knight",0,48,17], ["B0","archer",0,36,19]] },
       { id: 4, gold: 6, units: [["F0","knight",0,47,17], ["F1","knight",0,47,17], ["B0","archer",0,36,19], ["B1","mage",0,35,27]] },
@@ -47,9 +51,11 @@ export const waveBlueprints = {
     ],
   },
   normal_he: {
-    wave20Factor: {human:0.84,orc:1.04,beast:1.12,undead:1.1,dragon:1.12,elf:0.95,dwarf:0.95},
+    scale: 1.085,
+    factionScale: {human:0.98,elf:0.97,dwarf:1.02,orc:1.01,beast:1.03,undead:1.01,dragon:0.97},
+    wave20Factor: {human:0.84,orc:1.04,beast:1.12,undead:1.1,dragon:1.12,elf:0.88,dwarf:0.95},
     waves: [
-      { id: 1, gold: 4, units: [["F0","knight",0,46,16]] },
+      { id: 1, gold: 6, units: [["F0","knight",0,46,16]] },
       { id: 2, gold: 4, units: [["F0","knight",0,46,15], ["F1","knight",0,46,15]] },
       { id: 3, gold: 6, units: [["F0","knight",0,48,17], ["F1","knight",0,48,17], ["B0","archer",0,37,20]] },
       { id: 4, gold: 6, units: [["F0","knight",0,48,17], ["F1","knight",0,48,17], ["B0","archer",0,37,19], ["B1","mage",0,36,29]] },
@@ -72,9 +78,9 @@ export const waveBlueprints = {
     ],
   },
   hard_std: {
-    wave20Factor: {human:0.75,orc:1.08,beast:1.21,undead:1.13,dragon:1.15,elf:0.95,dwarf:0.96},
+    wave20Factor: {human:0.75,orc:1.08,beast:1.21,undead:1.13,dragon:1.15,elf:0.88,dwarf:0.96},
     waves: [
-      { id: 1, gold: 4, units: [["F0","knight",0,46,17]] },
+      { id: 1, gold: 6, units: [["F0","knight",0,46,17]] },
       { id: 2, gold: 4, units: [["F0","knight",0,45,17], ["F1","knight",0,45,17]] },
       { id: 3, gold: 6, units: [["F0","knight",0,51,18], ["F1","knight",0,51,18], ["B0","archer",0,39,21]] },
       { id: 4, gold: 6, units: [["F0","knight",0,50,18], ["F1","knight",0,50,18], ["B0","archer",0,38,21], ["B1","mage",0,37,29]] },
@@ -97,9 +103,9 @@ export const waveBlueprints = {
     ],
   },
   hard_he: {
-    wave20Factor: {human:0.8,orc:1.06,beast:1.17,undead:1.09,dragon:1.14,elf:0.95,dwarf:0.97},
+    wave20Factor: {human:0.8,orc:1.06,beast:1.17,undead:1.09,dragon:1.14,elf:0.88,dwarf:0.97},
     waves: [
-      { id: 1, gold: 4, units: [["F0","knight",0,49,17]] },
+      { id: 1, gold: 6, units: [["F0","knight",0,49,17]] },
       { id: 2, gold: 4, units: [["F0","knight",0,47,17], ["F1","knight",0,47,17]] },
       { id: 3, gold: 6, units: [["F0","knight",0,53,18], ["F1","knight",0,53,18], ["B0","archer",0,41,21]] },
       { id: 4, gold: 6, units: [["F0","knight",0,52,18], ["F1","knight",0,52,18], ["B0","archer",0,39,21], ["B1","mage",0,38,30]] },
@@ -146,8 +152,9 @@ export const waveGold = (key = DEFAULT_BLUEPRINT) => wavesOf(key).map((wave) => 
 const blockOf = (waveId) => Math.min(3, Math.floor((waveId - 1) / 5));
 
 export function factionFactorFor(waveId, faction, key = DEFAULT_BLUEPRINT) {
-  if (waveId >= 20) return waveBlueprints[key].wave20Factor[faction];
-  return factionFactor[blockOf(waveId)][faction];
+  const set = waveBlueprints[key];
+  const base = waveId >= 20 ? set.wave20Factor[faction] : factionFactor[blockOf(waveId)][faction];
+  return base * (set.scale ?? 1) * (set.factionScale?.[faction] ?? 1);
 }
 
 function slotIndex(slot) {

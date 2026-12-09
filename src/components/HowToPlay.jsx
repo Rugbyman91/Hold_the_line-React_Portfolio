@@ -40,7 +40,7 @@ export default function HowToPlay(){
                 the next tier from your factions for free, or take 3 gold. After evolving a tier 4 unit you pick from your heroes'
                 ingredients instead. The unit goes to your reserves (or your board when they are full), and it can evolve again.</p>
             <p><span className="htp-tag htp-tag--green">Reroll:</span> Changes the units for sale. The coin shows the price: your first reroll
-                every wave is free, the next ones cost 1 gold. A reroll always gives you 3 new options.</p>
+                every wave is free, the next ones cost 1 gold. A reroll fills every place in the market with new options.</p>
             <p><span className="htp-tag htp-tag--orange">Selling &amp; details:</span> Tap one of your units to select it, then press Sell
                 (or drag it back onto the market). Tap a selected unit again to see its details.</p>
 

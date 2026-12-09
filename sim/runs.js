@@ -1,15 +1,18 @@
-// Run simulation: can a faction win a complete run (all 20 waves) against every enemy faction?
+// Run simulation: how often does a player win a complete run (all 20 waves)?
 // Uses the game's own data, shop, waves and battle engine (imported, never copied).
 //
-// The player plays 1 faction (never the enemy's), only base and evolved characters (no hero), and
-// goes through every wave like in the game:
+// Every run is a normal game with all the randomness of the game:
+//   - factions: half of the runs 1 faction, half 2 (random); the enemy faction is drawn like in the
+//     game (getEnemyFaction: one faction the player doesn't play, for the whole run);
+//   - waves: the blueprint set of those factions (blueprintKey: "he" with human or elf, else "std");
 //   - gold: the starting gold, then the next wave's gold for every win (waves.js); no interest;
-//   - shop: 3 offers from rollShopOptions (the tiers unlocked at that wave), the first reroll of a
-//     round is free, then 1 gold; bought offers are gone until the next roll;
+//   - shop: offers from rollShopOptions (the player's factions, the tiers unlocked at that wave,
+//     characters it has copies of more likely),
+//     the first reroll of a round is free, then 1 gold; bought offers are gone until the next roll;
 //   - team 8 + bench 5; 3 base copies merge into an evolved one; selling pays sellValue;
 //   - evolution reward: every merge offers 3 free base units (rollEvolutionReward: one tier higher,
 //     hero ingredients after a tier 4 merge) or the gold; a free unit can merge again;
-//   - a lost battle ends the run (the game has no extra lives).
+//   - no hero yet; a lost battle ends the run (the game has no extra lives).
 //
 // The player model (an "expert" that knows the waves):
 //   - buying/selling: a priority list, like an experienced player (see shopRound):
@@ -32,12 +35,12 @@
 // with fresh battles (N_CHECK). The chance to win that run = the product of those 20 winrates.
 // That is less noisy than counting won runs, and also gives the wave where runs end.
 // One real battle per wave is played too: "won" = all 20 of them won.
-// The player factions run in parallel processes (--serial: one process).
+// A faction's result = the mean over all runs it is in (alone or with another faction).
+// The runs are split over parallel processes (--serial: one process).
 //
-// Run:   npm run sim:runs                         normal difficulty, random shop and perfect shop
-//        npm run sim:runs -- --runs=40            runs per matchup (player faction × enemy faction)
-//        npm run sim:runs -- --shop=random        only the random shop (or --shop=perfect)
-//        npm run sim:runs -- --player=dwarf,orc   only some player factions (--enemy=... too)
+// Run:   npm run sim:runs                         2000 runs, normal difficulty
+//        npm run sim:runs -- --runs=500           another number of runs
+//        npm run sim:runs -- --factions=1         only runs with 1 faction (or --factions=2, =1,2)
 //        npm run sim:runs -- --difficulty=hard    the hard waves
 //        npm run sim:runs -- --quick              fewer battles per estimate (a rough first look)
 //        npm run sim:runs -- --seed=123 --out=map
@@ -45,11 +48,12 @@
 
 import { execFile } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { tmpdir, cpus } from "node:os"
 import { join } from "node:path"
 import { buildRoster, factions } from "../src/data/characters"
 import { getWave, waveGold, blueprintKey } from "../src/data/waves"
-import { rollShopOptions, rollEvolutionReward } from "../src/game/shop"
+import { rollShopOptions, rollEvolutionReward, ownedIds } from "../src/game/shop"
+import { getEnemyFaction } from "../src/game/battle"
 import { getTier } from "../src/game/rules"
 import { TEAM_SIZE, ROW_SIZE, BENCH_SIZE, REROLL_COST, FINAL_WAVE, EVOLUTION_REWARD_GOLD } from "../src/game/constants"
 import { seed, fight, mean, pad, lpad, writeCsv as writeCsvTo, progress } from "./lib"
@@ -62,16 +66,15 @@ const flag = name => args.includes(`--${name}`)
 const option = name => args.find(a => a.startsWith(`--${name}=`))?.split("=")[1]
 
 const QUICK = flag("quick")
-const RUNS = Number(option("runs") ?? (QUICK ? 12 : 40)) // per matchup and shop mode
+const RUNS = Number(option("runs") ?? (QUICK ? 300 : 2000)) // runs in total
 const N_PLACE = QUICK ? 12 : 24 // battles per candidate line-up
 const N_CHECK = QUICK ? 30 : 60 // fresh battles for the winrate of the chosen line-up
 const SWAPS = QUICK ? 8 : 16 // swap attempts per wave after the rules of thumb
 const N_SHOP = QUICK ? 10 : 16 // battles per purchase the player compares in the shop
 const SEED = Number(option("seed") ?? 20261209)
 const DIFFICULTY = option("difficulty") ?? "normal"
-const SHOP_MODES = option("shop") ? option("shop").split(",") : ["random", "perfect"]
-const PLAYERS = option("player")?.split(",") ?? factions
-const ENEMIES = option("enemy")?.split(",") ?? factions
+const AMOUNTS = (option("factions") ?? "1,2").split(",").map(Number) // factions per run, drawn evenly
+const WORKERS = Number(option("workers") ?? Math.min(16, cpus().length))
 const OUT_DIR = `sim/results/runs${option("out") ? `/${option("out")}` : ""}`
 const WAVES = Array.from({ length: FINAL_WAVE }, (_, i) => i + 1)
 const writeCsv = (name, header, rows) => writeCsvTo(OUT_DIR, name, header, rows)
@@ -171,12 +174,12 @@ function makeRoom(units, gold, c, sellUpTo) {
 // Adds a bought (or rewarded) character to the state; a merge brings the evolution reward:
 // the option the player wants most (wish with the price ignored), or the gold if it wants none.
 // The reward always fits: a merge frees 2 places.
-function gain(state, character, faction, params) {
+function gain(state, character, playerFactions, params) {
     const merges = looseCopies(state.units, character.id) === 2
     state.units = withBought(state.units, character)
     if (!merges) return
 
-    const options = rollEvolutionReward(character, [faction], baseCharacters)
+    const options = rollEvolutionReward(character, playerFactions, baseCharacters)
         .map(c => ({ c, w: wish(state.units, Infinity, c, params) }))
         .filter(o => o.w)
     if (!options.length) {
@@ -186,7 +189,7 @@ function gain(state, character, faction, params) {
     }
     const best = options.reduce((a, b) => (b.w.priority < a.w.priority || (b.w.priority === a.w.priority && b.w.score > a.w.score) ? b : a))
     state.rewardUnits += 1
-    gain(state, best.c, faction, params)
+    gain(state, best.c, playerFactions, params)
 }
 
 // Winrate of units against the wave with the best rule-of-thumb line-up (a quick check in the shop)
@@ -196,21 +199,21 @@ function quickRate(units, enemy, seeds) {
     return Math.max(...ruleOfThumbBoards(characters).map(board => winrate(board, enemy, seeds)))
 }
 
-// One shop round. In the perfect shop every character of the unlocked tiers can be bought,
-// as often as wanted (an upper bound: shop luck doesn't matter).
+// One shop round.
 // While the line-up has empty places, the player checks with a few battles against the next
 // wave which purchase helps most: one to fill a place (3), or a copy for a set (1, 2).
-function shopRound(state, playerFaction, wave, params, perfect, enemy, nextSeed) {
+function shopRound(state, playerFactions, wave, params, enemy, nextSeed) {
     const seeds = Array.from({ length: N_SHOP }, nextSeed)
     const after = option => withBought(option.room.units, option.c)
     const better = (a, b) => !b || a.w.priority < b.w.priority || (a.w.priority === b.w.priority && a.w.score > b.w.score)
     const tier = getTier(wave, DIFFICULTY)
-    const pool = baseCharacters.filter(c => c.race === playerFaction && c.tier <= tier)
-    let offers = perfect ? null : rollShopOptions([playerFaction], tier, baseCharacters)
+    const pool = baseCharacters.filter(c => playerFactions.includes(c.race) && c.tier <= tier)
+    const owned = () => ownedIds(state.units, [])
+    let offers = rollShopOptions(playerFactions, tier, baseCharacters, owned())
     let freeReroll = true, paidRerolls = 0
 
     for (let guard = 0; guard < 300; guard++) {
-        const buyable = perfect ? pool.map(c => ({ c, index: -1 })) : offers.map((c, index) => ({ c, index })).filter(o => o.c)
+        const buyable = offers.map((c, index) => ({ c, index })).filter(o => o.c)
         let best = null
         const fills = [], sets = []
         for (const { c, index } of buyable) {
@@ -242,11 +245,10 @@ function shopRound(state, playerFaction, wave, params, perfect, enemy, nextSeed)
             if (process.env.TRACE && wave === Number(process.env.TRACE)) console.log(`w${wave} buy ${best.c.name} p${best.w.priority} gold ${state.gold} sold [${state.units.filter(u => !best.room.units.includes(u)).map(u => statsOf(u).name)}] -> ${withBought(best.room.units, best.c).map(u => statsOf(u).name)}`)
             state.units = best.room.units
             state.gold = best.room.gold - best.c.price
-            gain(state, best.c, playerFaction, params)
-            if (!perfect) offers[best.index] = null
+            gain(state, best.c, playerFactions, params)
+            offers[best.index] = null
             continue
         }
-        if (perfect) break
 
         // Nothing worth buying: reroll (the first one is free), as long as a purchase stays possible
         const cost = freeReroll ? 0 : REROLL_COST
@@ -255,7 +257,7 @@ function shopRound(state, playerFaction, wave, params, perfect, enemy, nextSeed)
         state.gold -= cost
         if (freeReroll) freeReroll = false; else paidRerolls++
         state.rerolls += 1
-        offers = rollShopOptions([playerFaction], tier, baseCharacters)
+        offers = rollShopOptions(playerFactions, tier, baseCharacters, owned())
     }
 }
 
@@ -321,12 +323,24 @@ function chooseLineUp(units, enemy, nextSeed) {
 // ---------------------------------------------------------------------------
 // One run
 // ---------------------------------------------------------------------------
-function playRun(playerFaction, enemyFaction, runSeed, perfect, params = PLAYER_PARAMS) {
-    const key = blueprintKey(DIFFICULTY, [playerFaction])
-    const gold = waveGold(key)
+// The factions of a run: AMOUNTS in turn (run 0: the first amount, ...), the factions themselves at random
+function drawFactions(run) {
+    const amount = AMOUNTS[run % AMOUNTS.length]
+    const left = [...factions]
+    const picked = []
+    while (picked.length < amount) picked.push(left.splice(Math.floor(Math.random() * left.length), 1)[0])
+    return picked.sort((a, b) => factions.indexOf(a) - factions.indexOf(b))
+}
+
+function playRun(run, params = PLAYER_PARAMS) {
     // own stream of seeds for this run, so a run doesn't depend on the ones before it
-    let stream = Math.imul(runSeed >>> 0, 2654435761) >>> 0
+    let stream = Math.imul((SEED + run) >>> 0, 2654435761) >>> 0
     const nextSeed = () => { stream = (Math.imul(stream ^ (stream >>> 16), 0x45d9f3b) + 0x9E3779B9) >>> 0; return stream }
+    seed(nextSeed())
+    const playerFactions = drawFactions(run)
+    const enemyFaction = getEnemyFaction(playerFactions)
+    const key = blueprintKey(DIFFICULTY, playerFactions)
+    const gold = waveGold(key)
 
     const state = { units: [], gold: gold[0], rerolls: 0, rewardUnits: 0, rewardGold: 0 }
     const waves = []
@@ -335,7 +349,7 @@ function playRun(playerFaction, enemyFaction, runSeed, perfect, params = PLAYER_
     for (const wave of WAVES) {
         seed(nextSeed())
         const enemy = getWave(wave, enemyFaction, key).team
-        shopRound(state, playerFaction, wave, params, perfect, enemy, nextSeed)
+        shopRound(state, playerFactions, wave, params, enemy, nextSeed)
         const { board } = chooseLineUp(state.units, enemy, nextSeed)
         const p = winrate(board, enemy, Array.from({ length: N_CHECK }, nextSeed))
         seed(nextSeed())
@@ -355,133 +369,112 @@ function playRun(playerFaction, enemyFaction, runSeed, perfect, params = PLAYER_
     }
 
     const chance = waves.reduce((product, w) => product * w.p, 1)
-    return { waves, chance, won: alive, rerolls: state.rerolls, rewardUnits: state.rewardUnits, rewardGold: state.rewardGold }
+    return {
+        run, factions: playerFactions, enemy: enemyFaction, variant: key,
+        waves, chance, won: alive, rerolls: state.rerolls, rewardUnits: state.rewardUnits, rewardGold: state.rewardGold,
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Report
 // ---------------------------------------------------------------------------
 const pp = v => `${(v * 100).toFixed(1)}`
+const TARGET = 0.85 // the aim: every faction wins ±85% of its runs
+const label = runs => runs.factions.join("+")
 
-function runMatchups(perfect) {
-    const label = perfect ? "perfect shop" : "random shop"
-    const results = []
-    const matchups = PLAYERS.flatMap(p => ENEMIES.filter(e => e !== p).map(e => [p, e]))
-    let done = 0
+function report(runs) {
+    console.log(`\n=== ${runs.length} runs (${AMOUNTS.join(" or ")} factions, enemy and shop at random), difficulty ${DIFFICULTY} ===`)
+    const chance = list => mean(list.map(x => x.chance))
+    const won = list => `${list.filter(x => x.won).length}/${list.length}`
+    const of = faction => runs.filter(x => x.factions.includes(faction))
+    const verdict = v => (v > TARGET + 0.05 ? "  too strong" : v < TARGET - 0.05 ? "  too weak" : "")
 
-    for (const [player, enemy] of matchups) {
-        const runs = []
-        // the seed of a run depends only on the matchup and its number (the same split over workers or not)
-        const matchupSeed = SEED + factions.indexOf(player) * 1_000_000 + factions.indexOf(enemy) * 100_000 + (perfect ? 50_000 : 0)
-        for (let r = 0; r < RUNS; r++) {
-            runs.push(playRun(player, enemy, matchupSeed + r, perfect))
-            if (!EMIT) progress(`Runs (${label})`, ++done, matchups.length * RUNS)
-        }
-        results.push({ player, enemy, runs })
+    console.log(`\nChance to win a run (%) per faction, mean over every run it is in (aim ±${TARGET * 100})`)
+    console.log(`  ${pad("", 8)}${lpad("all", 7)}${lpad("alone", 7)}${lpad("duo", 7)}${lpad("runs", 6)}${lpad("won", 10)}`)
+    for (const faction of factions) {
+        const all = of(faction)
+        const alone = all.filter(x => x.factions.length === 1)
+        const duo = all.filter(x => x.factions.length === 2)
+        console.log(`  ${pad(faction, 8)}${lpad(pp(chance(all)), 7)}${lpad(alone.length ? pp(chance(alone)) : "-", 7)}${lpad(duo.length ? pp(chance(duo)) : "-", 7)}${lpad(all.length, 6)}${lpad(won(all), 10)}${verdict(chance(all))}`)
     }
-    return results
-}
+    console.log(`  ${pad("all runs", 8)}${lpad(pp(chance(runs)), 7)}${lpad("", 20)}${lpad(won(runs), 10)}`)
 
-function report(results, perfect) {
-    const mode = perfect ? "perfect" : "random"
-    console.log(`\n=== ${perfect ? "PERFECT SHOP (every character of the unlocked tiers always available)" : "RANDOM SHOP (as in the game)"} — ${RUNS} runs per matchup ===`)
+    console.log(`\nAgainst each enemy faction (%): mean over the runs that met it`)
+    console.log(`  ${factions.map(e => `${e} ${pp(chance(runs.filter(x => x.enemy === e)))}`).join(", ")}`)
+    console.log(`  Blueprint sets: ${[...new Set(runs.map(x => x.variant))].sort().map(v => `${v} ${pp(chance(runs.filter(x => x.variant === v)))}`).join(", ")}`)
 
-    // Per matchup: chance to win a run (mean of the products), best run, won runs
-    const cell = (player, enemy) => results.find(r => r.player === player && r.enemy === enemy)
-    const stats = r => ({
-        chance: mean(r.runs.map(x => x.chance)),
-        best: Math.max(...r.runs.map(x => x.chance)),
-        won: r.runs.filter(x => x.won).length,
-    })
-
-    console.log(`\nChance to win a run (%), player faction (rows) against enemy faction (columns); mean over the runs`)
-    console.log(`  ${pad("", 8)}${ENEMIES.map(e => lpad(e, 8)).join("")}  ${lpad("mean", 7)}${lpad("best", 7)}${lpad("won", 8)}`)
-    for (const player of PLAYERS) {
-        const own = results.filter(r => r.player === player)
-        const line = ENEMIES.map(e => (e === player ? lpad("-", 8) : lpad(pp(stats(cell(player, e)).chance), 8))).join("")
-        const allRuns = own.flatMap(r => r.runs)
-        console.log(`  ${pad(player, 8)}${line}  ${lpad(pp(mean(allRuns.map(x => x.chance))), 7)}${lpad(pp(Math.max(...allRuns.map(x => x.chance))), 7)}${lpad(`${allRuns.filter(x => x.won).length}/${allRuns.length}`, 8)}`)
+    const duos = [...new Set(runs.filter(x => x.factions.length === 2).map(label))]
+    if (duos.length) {
+        const ranked = duos.map(d => ({ d, list: runs.filter(x => label(x) === d) })).sort((a, b) => chance(b.list) - chance(a.list))
+        console.log(`\nDuos (%), best to worst: ${ranked.map(({ d, list }) => `${d} ${pp(chance(list))}`).join(", ")}`)
     }
 
-    console.log(`\nBest single run per matchup (%): the luckiest shop path`)
-    console.log(`  ${pad("", 8)}${ENEMIES.map(e => lpad(e, 8)).join("")}`)
-    for (const player of PLAYERS) {
-        console.log(`  ${pad(player, 8)}${ENEMIES.map(e => (e === player ? lpad("-", 8) : lpad(pp(stats(cell(player, e)).best), 8))).join("")}`)
-    }
-
-    // Per player faction: the winrate per wave (mean over the runs and enemies) and where runs end
-    console.log(`\nWinrate per wave (%), mean over runs and enemy factions; the weakest wave is marked`)
+    // Per faction: the winrate per wave (mean over its runs) and where runs end
+    console.log(`\nWinrate per wave (%), mean over the runs of the faction; the weakest wave is marked`)
     console.log(`  ${pad("", 8)}${WAVES.map(w => lpad(`w${w}`, 5)).join("")}`)
-    for (const player of PLAYERS) {
-        const runs = results.filter(r => r.player === player).flatMap(r => r.runs)
-        const perWave = WAVES.map(w => mean(runs.map(x => x.waves[w - 1].p)))
+    for (const faction of factions) {
+        const perWave = WAVES.map(w => mean(of(faction).map(x => x.waves[w - 1].p)))
         const worst = perWave.indexOf(Math.min(...perWave))
-        console.log(`  ${pad(player, 8)}${perWave.map((p, i) => lpad(`${Math.round(p * 100)}${i === worst ? "!" : ""}`, 5)).join("")}`)
+        console.log(`  ${pad(faction, 8)}${perWave.map((p, i) => lpad(`${Math.round(p * 100)}${i === worst ? "!" : ""}`, 5)).join("")}`)
     }
 
     console.log(`\nWhere runs end (% of runs that end on that wave, from the winrates; 'end' = the whole run won)`)
     console.log(`  ${pad("", 8)}${WAVES.map(w => lpad(`w${w}`, 5)).join("")}${lpad("end", 6)}`)
-    for (const player of PLAYERS) {
-        const runs = results.filter(r => r.player === player).flatMap(r => r.runs)
-        const ends = WAVES.map(w => mean(runs.map(x => x.waves.slice(0, w - 1).reduce((a, v) => a * v.p, 1) * (1 - x.waves[w - 1].p))))
-        console.log(`  ${pad(player, 8)}${ends.map(e => lpad(Math.round(e * 100), 5)).join("")}${lpad(pp(mean(runs.map(x => x.chance))), 6)}`)
+    for (const faction of factions) {
+        const list = of(faction)
+        const ends = WAVES.map(w => mean(list.map(x => x.waves.slice(0, w - 1).reduce((a, v) => a * v.p, 1) * (1 - x.waves[w - 1].p))))
+        console.log(`  ${pad(faction, 8)}${ends.map(e => lpad(Math.round(e * 100), 5)).join("")}${lpad(pp(chance(list)), 6)}`)
     }
 
-    console.log(`\nTeam per player faction (mean over the runs): fielded units / of which evolved, at waves 5, 10, 15, 20`)
-    for (const player of PLAYERS) {
-        const runs = results.filter(r => r.player === player).flatMap(r => r.runs)
-        const at = w => `${mean(runs.map(x => x.waves[w - 1].fielded)).toFixed(1)}/${mean(runs.map(x => x.waves[w - 1].evolved)).toFixed(1)}`
-        console.log(`  ${pad(player, 8)} ${[5, 10, 15, 20].map(w => `w${w} ${at(w)}`).join("   ")}   rerolls/run ${mean(runs.map(x => x.rerolls)).toFixed(0)}   rewards/run: unit ${mean(runs.map(x => x.rewardUnits)).toFixed(1)}, gold ${mean(runs.map(x => x.rewardGold)).toFixed(1)}`)
+    console.log(`\nTeam per faction (mean over its runs): fielded units / of which evolved, at waves 5, 10, 15, 20`)
+    for (const faction of factions) {
+        const list = of(faction)
+        const at = w => `${mean(list.map(x => x.waves[w - 1].fielded)).toFixed(1)}/${mean(list.map(x => x.waves[w - 1].evolved)).toFixed(1)}`
+        console.log(`  ${pad(faction, 8)} ${[5, 10, 15, 20].map(w => `w${w} ${at(w)}`).join("   ")}   rerolls/run ${mean(list.map(x => x.rerolls)).toFixed(0)}   rewards/run: unit ${mean(list.map(x => x.rewardUnits)).toFixed(1)}, gold ${mean(list.map(x => x.rewardGold)).toFixed(1)}`)
     }
 
-    writeCsv(`${mode}_matchups`, ["player", "enemy", "runs", "chance_mean", "chance_best", "won_runs"],
-        results.map(r => { const s = stats(r); return [r.player, r.enemy, r.runs.length, s.chance, s.best, s.won] }))
-    writeCsv(`${mode}_waves`, ["player", "enemy", "run", "wave", "winrate", "won", "gold_left", "units", "fielded", "evolved", "worth", "board"],
-        results.flatMap(r => r.runs.flatMap((x, i) => x.waves.map(w =>
-            [r.player, r.enemy, i + 1, w.wave, w.p, w.won ? 1 : 0, w.gold, w.units, w.fielded, w.evolved, w.worth, w.board]))))
-    // The best run of every matchup, wave by wave (what a winning path looks like)
-    writeCsv(`${mode}_best_runs`, ["player", "enemy", "wave", "winrate", "gold_left", "board"],
-        results.flatMap(r => {
-            const bestRun = r.runs.reduce((a, b) => (b.chance > a.chance ? b : a))
-            return bestRun.waves.map(w => [r.player, r.enemy, w.wave, w.p, w.gold, w.board])
-        }))
+    writeCsv("runs", ["run", "factions", "enemy", "blueprints", "chance", "won", "rerolls", "reward_units", "reward_gold"],
+        runs.map(x => [x.run, label(x), x.enemy, x.variant, x.chance, x.won ? 1 : 0, x.rerolls, x.rewardUnits, x.rewardGold]))
+    // "player" = the factions joined with "+" (read by lineups.js)
+    writeCsv("waves", ["player", "enemy", "run", "wave", "winrate", "won", "gold_left", "units", "fielded", "evolved", "worth", "board"],
+        runs.flatMap(x => x.waves.map(w =>
+            [label(x), x.enemy, x.run, w.wave, w.p, w.won ? 1 : 0, w.gold, w.units, w.fielded, w.evolved, w.worth, w.board])))
 }
 
 // ---------------------------------------------------------------------------
-// Main. The player factions run in parallel, one process each (--serial: all in this process);
-// a worker (--emit=file) only writes its results.
+// Main. The runs are split over parallel processes (--serial: all in this process);
+// a worker (--emit=file --part=i) plays every WORKERS-th run and only writes its results.
 // ---------------------------------------------------------------------------
 const EMIT = option("emit")
+const runsOfPart = part => Array.from({ length: RUNS }, (_, run) => run).filter(run => run % WORKERS === part)
 
 if (EMIT) {
-    writeFileSync(EMIT, JSON.stringify(Object.fromEntries(SHOP_MODES.map(mode => [mode, runMatchups(mode === "perfect")]))))
+    writeFileSync(EMIT, JSON.stringify(runsOfPart(Number(option("part"))).map(run => playRun(run))))
 } else {
     console.log(`Run simulation, difficulty ${DIFFICULTY}${QUICK ? " (quick)" : ""}, seed ${SEED}`)
-    console.log(`Player: 1 faction, base + evolved only (no hero), with the evolution reward. ${RUNS} runs per matchup; ${N_PLACE} battles per line-up, ${N_CHECK} for the winrate per wave`)
-    console.log(`Gold per wave (${blueprintKey(DIFFICULTY, ["orc"])}): ${waveGold(blueprintKey(DIFFICULTY, ["orc"])).join(" ")}`)
+    console.log(`Player: ${AMOUNTS.join(" or ")} random factions, base + evolved only (no hero), with the evolution reward. ${RUNS} runs; ${N_PLACE} battles per line-up, ${N_CHECK} for the winrate per wave`)
     console.log(`Player model: ${JSON.stringify(PLAYER_PARAMS)}`)
     const started = Date.now()
-    let results
+    let runs
 
-    if (flag("serial") || PLAYERS.length === 1) {
-        results = Object.fromEntries(SHOP_MODES.map(mode => [mode, runMatchups(mode === "perfect")]))
+    if (flag("serial")) {
+        runs = Array.from({ length: RUNS }, (_, run) => { progress("Runs", run + 1, RUNS); return playRun(run) })
     } else {
         const dir = mkdtempSync(join(tmpdir(), "runs-"))
-        const others = args.filter(a => !a.startsWith("--player="))
         let finished = 0
-        const parts = await Promise.all(PLAYERS.map(player => new Promise((resolve, reject) => {
-            const out = join(dir, `${player}.json`)
-            execFile(process.execPath, [process.argv[1], ...others, `--player=${player}`, `--emit=${out}`], { maxBuffer: 1 << 26 }, error => {
+        const parts = await Promise.all(Array.from({ length: WORKERS }, (_, part) => new Promise((resolve, reject) => {
+            const out = join(dir, `${part}.json`)
+            execFile(process.execPath, [process.argv[1], ...args, `--part=${part}`, `--emit=${out}`], { maxBuffer: 1 << 26 }, error => {
                 if (error) return reject(error)
-                process.stderr.write(`\r${++finished}/${PLAYERS.length} player factions done   `)
+                process.stderr.write(`\r${++finished}/${WORKERS} parts done   `)
                 resolve(JSON.parse(readFileSync(out, "utf8")))
             })
         })))
         process.stderr.write("\n")
         rmSync(dir, { recursive: true, force: true })
-        results = Object.fromEntries(SHOP_MODES.map(mode => [mode, parts.flatMap(part => part[mode])]))
+        runs = parts.flat().sort((a, b) => a.run - b.run)
     }
 
-    for (const mode of SHOP_MODES) report(results[mode], mode === "perfect")
+    report(runs)
     console.log(`\n(${((Date.now() - started) / 1000).toFixed(0)} s) CSV files in ${OUT_DIR}/`)
 }

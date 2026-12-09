@@ -24,22 +24,22 @@ export const raceModifiers = {
   human: { hpMult: 1.0, strMult: 1.0, priceMod: 0 },
   elf: { hpMult: 0.8, strMult: 1.25, priceMod: 0 },
   undead: { hpMult: 1.15, strMult: 1.3, priceMod: 1 },
-  orc: { hpMult: 1.25, strMult: 1.15, priceMod: 1 },
+  orc: { hpMult: 1.3, strMult: 1.2, priceMod: 1 },
   beast: { hpMult: 1.35, strMult: 1.1, priceMod: 1 },
   dwarf: { hpMult: 1.45, strMult: 1.0, priceMod: 1 },
-  dragon: { hpMult: 1.54, strMult: 1.54, priceMod: 2 },
+  dragon: { hpMult: 1.54, strMult: 1.54, priceMod: 2, tierPriceMod: { 1: -1, 2: -1 } }, // T1-2 1 gold cheaper
 };
 
 // Tier tuning: one multiplier m per faction per tier, applied as hp × √m and strength × √m.
-// 1 = untouched. Found with the balance simulation (npm run sim -- --tune, OVERHAUL.md §8).
+// 1 = untouched. Found with the balance simulation (npm run sim -- --tune).
 export const tierMultipliers = {
   human: { 1: 0.87, 2: 1.0, 3: 0.7, 4: 1.21 },
-  elf: { 1: 0.78, 2: 1.16, 3: 1.0, 4: 1.43 },
-  undead: { 1: 1.05, 2: 0.83, 3: 0.97, 4: 0.97 },
-  orc: { 1: 1.17, 2: 0.98, 3: 0.91, 4: 0.82 },
-  beast: { 1: 1.25, 2: 0.93, 3: 0.87, 4: 0.95 },
-  dwarf: { 1: 1.16, 2: 0.91, 3: 0.97, 4: 0.94 },
-  dragon: { 1: 0.8, 2: 1.23, 3: 1.78, 4: 0.77 },
+  elf: { 1: 0.78, 2: 1.16, 3: 1.0, 4: 1.28 },
+  undead: { 1: 1.05, 2: 0.9, 3: 1.0, 4: 1.04 },
+  orc: { 1: 1.17, 2: 0.98, 3: 0.91, 4: 0.9 },
+  beast: { 1: 1.25, 2: 0.93, 3: 0.92, 4: 1.0 },
+  dwarf: { 1: 1.16, 2: 0.94, 3: 1.0, 4: 0.98 },
+  dragon: { 1: 0.75, 2: 1.05, 3: 1.45, 4: 0.7 },
 };
 
 export const characterDefinitions = [

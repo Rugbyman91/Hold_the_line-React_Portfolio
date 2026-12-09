@@ -19,7 +19,7 @@ const args = process.argv.slice(2)
 const option = name => args.find(a => a.startsWith(`--${name}=`))?.split("=")[1]
 const RUNS = Number(option("runs") ?? 10)
 const BATTLES = Number(option("battles") ?? 30)
-const SOURCE = option("from") ?? "sim/results/runs/normal"
+const SOURCE = option("from") ?? "sim/results/runs"
 const OUT_DIR = "sim/results/skilltest"
 const SEED = 20261211
 const SCALES = [1, 2, 3]
@@ -60,11 +60,9 @@ const scalable = key => typeof original[key].value === "number" || original[key]
 // ---------------------------------------------------------------------------
 // The line-ups with the character, per wave
 // ---------------------------------------------------------------------------
-const lineUps = ["perfect", "random"].flatMap(shop => {
-    const runs = loadRuns(`${SOURCE}/${shop}_waves.csv`, RUNS)
-    return Object.entries(runs).flatMap(([player, list]) => list.flatMap((run, r) => run.boards.map((board, i) =>
-        ({ shop, player, enemy: run.enemy, wave: i + 1, board, seed: SEED + r * 1000 + i * 37 + (shop === "random" ? 500 : 0) }))))
-})
+// (every run with the character's faction, alone or in a duo)
+const lineUps = Object.entries(loadRuns(`${SOURCE}/waves.csv`, RUNS)).flatMap(([player, list]) => list.flatMap((run, r) =>
+    run.boards.map((board, i) => ({ player, enemy: run.enemy, wave: i + 1, board, seed: SEED + r * 1000 + i * 37 }))))
 
 function battles(entry, board, keep = false) {
     const enemy = enemyBoard(entry.player, entry.enemy, entry.wave)
@@ -96,12 +94,12 @@ function diagnose(events, key, slots) {
 // ---------------------------------------------------------------------------
 const rows = []
 const keys = ONLY.filter(k => TARGETS[k])
-console.log(`Skill test on the line-ups of ${SOURCE} (${RUNS} runs per matchup, both shops, ${BATTLES} battles per line-up)`)
+console.log(`Skill test on the line-ups of ${SOURCE} (at most ${RUNS} runs per factions and enemy, ${BATTLES} battles per line-up)`)
 
 keys.forEach((key, n) => {
     const [race, cls] = TARGETS[key]
     const ids = [characterOf(race, cls, false).id]
-    const own = lineUps.filter(e => e.player === race && e.board.some(u => u && ids.includes(u.id)))
+    const own = lineUps.filter(e => e.player.split("+").includes(race) && e.board.some(u => u && ids.includes(u.id)))
     const off = board => board.map(u => (u && ids.includes(u.id) ? { ...u, id: NO_SKILLS } : u))
 
     const without = own.map(e => rateOf(battles(e, off(e.board))))

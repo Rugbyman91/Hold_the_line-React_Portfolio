@@ -377,10 +377,10 @@ export const SKILLS = {
     },
     healingLight: {
         name: "Healing Light",
-        description: "At the start of its turn, heals the weakest ally for 20% of its max health.",
-        evoDescription: "At the start of its turn, heals the weakest ally for 30% of its max health.",
+        description: "At the start of its turn, heals the weakest ally for 15% of its max health.",
+        evoDescription: "At the start of its turn, heals the weakest ally for 22% of its max health.",
         trigger: "onTurn",
-        actions: [{ effect: "heal", target: "weakestAlly", base: "targetMaxHp", value: 0.2, evo: { value: 0.3 } }],
+        actions: [{ effect: "heal", target: "weakestAlly", base: "targetMaxHp", value: 0.15, evo: { value: 0.22 } }],
     },
     shadowStep: {
         name: "Shadow Step",
@@ -393,10 +393,10 @@ export const SKILLS = {
     },
     radiance: {
         name: "Radiance",
-        description: "As long as it stands, every ally (itself too) heals 8% of its max health after its attack (Radiances add up to at most 24%).",
-        evoDescription: "As long as it stands, every ally (itself too) heals 12% of its max health after its attack (Radiances add up to at most 24%).",
+        description: "As long as it stands, every ally (itself too) heals 5% of its max health after its attack (Radiances add up to at most 20%).",
+        evoDescription: "As long as it stands, every ally (itself too) heals 10% of its max health after its attack (Radiances add up to at most 20%).",
         trigger: "allyAttack",
-        actions: [{ effect: "auraHeal", target: "attacker", value: 0.08, max: 0.24, evo: { value: 0.12 } }],
+        actions: [{ effect: "auraHeal", target: "attacker", value: 0.05, max: 0.2, evo: { value: 0.1 } }],
     },
     feyRing: {
         name: "Fey Ring",

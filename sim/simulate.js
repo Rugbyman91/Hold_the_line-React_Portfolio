@@ -3,11 +3,11 @@
 //
 // Run:   npm run sim                      all tests (A-H)
 //        npm run sim -- --quick           30% of the battle counts
-//        npm run sim -- --tune            tier tuning (OVERHAUL.md §8) + evolution check, then all tests
+//        npm run sim -- --tune            tier tuning (m per faction per tier) + evolution check, then all tests
 //        npm run sim -- --only=A,D        only some tests
 //        npm run sim -- --seed=123        another random seed
 //        npm run sim -- --out=before      CSV files in sim/results/before/
-//        npm run sim -- --only=H --tune-waves   wave scale tuning (BLUEPRINTS-HEROES.md §7.4), then test H
+//        npm run sim -- --only=H --tune-waves   wave scale tuning (SIMULATIE.md §12.4), then test H
 // Output: a report in the terminal + CSV files (";" separated) in sim/results/.
 
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -46,7 +46,7 @@ const OUT_DIR = `sim/results${option("out") ? `/${option("out")}` : ""}`
 const writeCsv = (name, header, rows) => writeCsvTo(OUT_DIR, name, header, rows)
 seed(SEED)
 
-// Tier -> the checkpoint waves its winrate is measured on (OVERHAUL.md §8)
+// Tier -> the checkpoint waves its winrate is measured on
 const TIER_WAVES = { 1: [2, 4], 2: [4, 6], 3: [6, 9, 12], 4: [9, 12, 16, 20] }
 
 // ---------------------------------------------------------------------------
@@ -275,7 +275,7 @@ function testEvolution(roster) {
 }
 
 // ---------------------------------------------------------------------------
-// Test H: difficulty (BLUEPRINTS-HEROES.md §7). Per set of waves (normal/hard × std/he), per wave,
+// Test H: difficulty (SIMULATIE.md §12). Per set of waves (normal/hard × std/he), per wave,
 // per enemy faction: the random player (50% one faction, 50% two; never the enemy's faction;
 // "he" only players with human or elf, "std" only without) against the wave. The player starts.
 // ---------------------------------------------------------------------------
@@ -433,7 +433,7 @@ function reportDifficulty(H) {
 }
 
 // ---------------------------------------------------------------------------
-// Tier tuning (OVERHAUL.md §8): m <- m × (1 + 0.6 × (0.5 - winrate)), at most 10 rounds
+// Tier tuning: m <- m × (1 + 0.6 × (0.5 - winrate)), at most 10 rounds
 // ---------------------------------------------------------------------------
 function tuneTiers() {
     const multipliers = JSON.parse(JSON.stringify(gameData.tierMultipliers))

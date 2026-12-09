@@ -89,3 +89,17 @@ export function progress(label, done, total) {
     }
     if (done === total) process.stderr.write("\n")
 }
+
+// The chance to win a run from the winrate per wave, with one revive: the first lost wave is
+// fought again (same winrate); a second loss ends the run. ends[w] = chance the run ends on wave w.
+export function runOdds(ps) {
+    let fresh = 1 // not lost yet
+    let revived = 0 // lost once, still going
+    const ends = ps.map(p => {
+        const end = fresh * (1 - p) * (1 - p) + revived * (1 - p)
+        revived = fresh * (1 - p) * p + revived * p
+        fresh *= p
+        return end
+    })
+    return { chance: fresh + revived, ends }
+}

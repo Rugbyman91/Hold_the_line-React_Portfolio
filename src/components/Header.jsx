@@ -8,6 +8,7 @@ import Overlay from "./Overlay"
 import HowToPlay from "./HowToPlay"
 import Glossary from "./Glossary"
 import './Header.css'
+import { hordeName } from "../game/battle"
 
 const pips = Array.from({ length: FINAL_WAVE }, (_, index) => index + 1)
 
@@ -31,7 +32,7 @@ function HeaderButton({ icon, label, onClick }) {
 export default function Header(){
     const { resetGame } = useRunNavigation()
     const fullscreen = useFullscreen()
-    const { wave, wallet, enemyFaction } = useGame()
+    const { wave, wallet, enemyFactions } = useGame()
     const { pathname } = useLocation()
     const [panel, setPanel] = useState(null) // "howToPlay" | "glossary" | null
 
@@ -51,7 +52,7 @@ export default function Header(){
                 <div className="wave-progress" aria-label={`Wave ${wave} of ${FINAL_WAVE}`}>
                     <div className="wave-progress-label">
                         Wave {wave} of {FINAL_WAVE}
-                        {!inShop && enemyFaction && <span className="wave-progress-enemy"> · {enemyFaction} horde</span>}
+                        {!inShop && enemyFactions && <span className="wave-progress-enemy"> · {hordeName(enemyFactions)}</span>}
                     </div>
                     <div className="wave-progress-pips" aria-hidden="true">
                         {pips.map(pip => (

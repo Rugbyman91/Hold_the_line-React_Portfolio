@@ -10,6 +10,7 @@ import Overlay from '../components/Overlay'
 import ForgeHero from '../components/ForgeHero'
 import SummonHero from '../components/SummonHero'
 import EvolutionReward from '../components/EvolutionReward'
+import ReviveTorch from '../components/ReviveTorch'
 import './gameScreen.css'
 import './Organiser.css'
 
@@ -22,6 +23,7 @@ export default function Organiser(){
 
     const {
         team, bench, shop, selectedFactions, hasTeam, rerollCost, heroes, forgeHero, reward, chooseReward, takeRewardGold, evolvesWith,
+        reviveUsed,
     } = useGame()
     const {
         startDrag, drop, tap, selected, selectedUnit, canSell, sellSelected, reroll, detailUnit, closeDetail,
@@ -93,7 +95,7 @@ export default function Organiser(){
                             </svg>
                             <span className="coin reroll-price">{rerollCost}</span>
                         </button>
-                        <span className="slot-row-hint">First reroll each wave is free</span>
+                        <ReviveTorch lit={!reviveUsed} />
                     </div>
                 </section>
 

@@ -26,7 +26,7 @@ const knight = baseCharacters.find(c => c.id === 1)   // price 2
 const archer = baseCharacters.find(c => c.id === 2)
 
 function stateWith(overrides = {}) {
-    return { ...createInitialState(), selectedFactions: ["human", "elf"], enemyFaction: "orc", ...overrides }
+    return { ...createInitialState(), selectedFactions: ["human", "elf"], enemyFactions: ["orc"], ...overrides }
 }
 
 function withShop(offers, overrides = {}) {
@@ -70,10 +70,10 @@ describe("faction selection", () => {
 
 describe("run lifecycle", () => {
     it("starts a fresh run with the given enemy and shop", () => {
-        const state = stateWith({ enemyFaction: null, wallet: 99, wave: 7, team: Array(8).fill(knight) })
-        const next = reduce(state, { type: "START_RUN", enemyFaction: "dragon", shopOffers: [knight] })
+        const state = stateWith({ enemyFactions: null, wallet: 99, wave: 7, team: Array(8).fill(knight) })
+        const next = reduce(state, { type: "START_RUN", enemyFactions: ["dragon"], shopOffers: [knight] })
 
-        expect(next.enemyFaction).toBe("dragon")
+        expect(next.enemyFactions).toEqual(["dragon"])
         expect(next.wallet).toBe(STARTING_GOLD)
         expect(next.wave).toBe(STARTING_WAVE)
         expect(next.team.every(unit => unit === null)).toBe(true)
@@ -81,8 +81,8 @@ describe("run lifecycle", () => {
     })
 
     it("only starts when exactly the chosen amount of factions is selected", () => {
-        const state = stateWith({ selectedFactions: ["human"], factionAmount: 2, enemyFaction: null })
-        expect(reduce(state, { type: "START_RUN", enemyFaction: "orc", shopOffers: [] })).toBe(state)
+        const state = stateWith({ selectedFactions: ["human"], factionAmount: 2, enemyFactions: null })
+        expect(reduce(state, { type: "START_RUN", enemyFactions: ["orc"], shopOffers: [] })).toBe(state)
     })
 
     it("restarts a run but keeps both factions", () => {
@@ -90,7 +90,7 @@ describe("run lifecycle", () => {
         const next = reduce(state, { type: "RESTART_RUN", shopOffers: [] })
 
         expect(next.selectedFactions).toEqual(["human", "elf"])
-        expect(next.enemyFaction).toBe("orc")
+        expect(next.enemyFactions).toEqual(["orc"])
         expect(next.wallet).toBe(STARTING_GOLD)
         expect(next.wave).toBe(STARTING_WAVE)
     })
@@ -110,6 +110,26 @@ describe("run lifecycle", () => {
         expect(next.wallet).toBe(6)
         expect(next.wave).toBe(4)
         expect(next.shop).toEqual({ offers: [archer], freeRerollUsed: false })
+    })
+
+    it("starts a run with the revive torch lit", () => {
+        expect(createInitialState().reviveUsed).toBe(false)
+        expect(reduce(stateWith({ reviveUsed: true }), { type: "RESTART_RUN", shopOffers: [] }).reviveUsed).toBe(false)
+    })
+
+    it("revives once after a lost battle: same wave and team, the reward again, a new shop", () => {
+        const state = withShop([null, null, null], { wallet: 1, wave: 7 })
+        state.shop.freeRerollUsed = true
+        state.team[0] = knight
+        const next = reduce(state, { type: "BATTLE_LOST_REVIVE", reward: 9, shopOffers: [archer] })
+
+        expect(next.wallet).toBe(10)
+        expect(next.wave).toBe(7)
+        expect(next.team).toBe(state.team)
+        expect(next.shop).toEqual({ offers: [archer], freeRerollUsed: false })
+        expect(next.reviveUsed).toBe(true)
+
+        expect(reduce(next, { type: "BATTLE_LOST_REVIVE", reward: 9, shopOffers: [] })).toBe(next)
     })
 })
 
@@ -348,9 +368,9 @@ describe("SET_DIFFICULTY", () => {
 
     it("test difficulty: a run starts (and restarts) with 999 gold, the others with the normal gold", () => {
         const test = stateWith({ selectedFactions: ["human", "elf"], difficulty: "test" })
-        expect(reduce(test, { type: "START_RUN", enemyFaction: "orc", shopOffers: [] }).wallet).toBe(999)
+        expect(reduce(test, { type: "START_RUN", enemyFactions: ["orc"], shopOffers: [] }).wallet).toBe(999)
         expect(reduce({ ...test, wallet: 3 }, { type: "RESTART_RUN", shopOffers: [] }).wallet).toBe(999)
-        expect(reduce(stateWith({ difficulty: "hard" }), { type: "START_RUN", enemyFaction: "orc", shopOffers: [] }).wallet).toBe(STARTING_GOLD)
+        expect(reduce(stateWith({ difficulty: "hard" }), { type: "START_RUN", enemyFactions: ["orc"], shopOffers: [] }).wallet).toBe(STARTING_GOLD)
     })
 })
 

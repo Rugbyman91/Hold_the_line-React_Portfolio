@@ -36,7 +36,10 @@ describe("getWave", () => {
 
         const paladin = waveBlueprints.hard_he.waves[19].units[0]
         expect(getWave(20, "dwarf", "hard_he").team[0].hp)
-            .toBe(Math.round(paladin[3] * waveBlueprints.hard_he.wave20Factor.dwarf))
+            .toBe(Math.round(paladin[3] * factionFactorFor(20, "dwarf", "hard_he")))
+        const set = waveBlueprints.hard_he
+        expect(factionFactorFor(20, "dwarf", "hard_he")).toBeCloseTo(set.wave20Factor.dwarf
+            * set.wave20Scale * set.scale * (set.factionScale.dwarf ?? 1))
     })
 
     it("puts the enemy faction's hero in wave 20, with hard values only on hard", () => {
@@ -46,6 +49,25 @@ describe("getWave", () => {
         expect(normal).toMatchObject({ id: 104, hero: true, race: "undead" })
         expect(normal.hard).toBeUndefined()
         expect(hard).toMatchObject({ id: 104, hard: true })
+    })
+
+    it("with 2 factions: the front row is the first, the back row the second (each its own correction)", () => {
+        const wave = getWave(11, ["orc", "undead"], "hard_std")
+        const blueprint = waveBlueprints.hard_std.waves[10].units
+        blueprint.forEach(([slot, , , hp]) => {
+            const unit = wave.team[(slot[0] === "F" ? 0 : 4) + Number(slot[1])]
+            const faction = slot[0] === "F" ? "orc" : "undead"
+            expect(unit.race).toBe(faction)
+            expect(unit.hp).toBe(Math.round(hp * factionFactorFor(11, faction, "hard_std")))
+        })
+    })
+
+    it("hard wave 20 has the hero of both factions", () => {
+        for (const key of ["hard_std", "hard_he"]) {
+            const heroes = getWave(20, ["dragon", "elf"], key).team.filter(u => u?.hero)
+            expect(heroes.map(h => h.race)).toEqual(["dragon", "elf"])
+            expect(heroes.every(h => h.hard)).toBe(true)
+        }
     })
 
     it("returns null for a wave that does not exist", () => {
@@ -79,16 +101,16 @@ describe("getWave", () => {
 })
 
 describe("gold", () => {
-    it("starts with the gold of wave 1 and adds up to 233 (normal) or 214 (hard) by wave 20", () => {
+    it("starts with the gold of wave 1 and adds up to 233 by wave 20 in every set", () => {
         for (const key of BLUEPRINT_KEYS) {
             expect(STARTING_GOLD).toBe(waveGold(key)[0])
-            expect(waveGold(key).reduce((sum, gold) => sum + gold, 0)).toBe(key.startsWith("normal") ? 233 : 214)
+            expect(waveGold(key).reduce((sum, gold) => sum + gold, 0)).toBe(233)
         }
     })
 
     it("pays out the next wave's gold for a win, nothing after the last wave", () => {
         expect(waveReward(1)).toBe(waveGold()[1])
-        expect(waveReward(19, "hard_he")).toBe(17)
+        expect(waveReward(19, "hard_he")).toBe(18)
         expect(waveReward(FINAL_WAVE)).toBe(0)
     })
 })

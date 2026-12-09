@@ -42,11 +42,6 @@
   margin-left: auto;
 }
 
-.slot-row-hint {
-  font-size: clamp(10px, 1.8vh, 13px);
-  color: var(--c-text-muted);
-}
-
 /* Reserves: grey sockets on slate */
 .bench-row {
   --socket-edge: #7b8791;
@@ -83,7 +78,3 @@
   padding: var(--space);
 }
 
-/* Narrow or low screens: the hint text takes room the buttons need */
-@media (max-width: 900px), (max-height: 500px) {
-  .slot-row-hint { display: none; }
-}

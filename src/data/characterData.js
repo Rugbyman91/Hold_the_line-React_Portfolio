@@ -39,7 +39,7 @@ export const tierMultipliers = {
   orc: { 1: 1.17, 2: 0.98, 3: 0.91, 4: 0.95 },
   beast: { 1: 1.25, 2: 0.93, 3: 0.92, 4: 1.0 },
   dwarf: { 1: 1.16, 2: 0.94, 3: 1.03, 4: 1.06 },
-  dragon: { 1: 0.64, 2: 0.85, 3: 1.18, 4: 0.6 },
+  dragon: { 1: 0.64, 2: 0.85, 3: 1.08, 4: 0.6 },
 };
 
 export const characterDefinitions = [

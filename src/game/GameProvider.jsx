@@ -3,8 +3,8 @@ import { GameContext } from "./GameContext"
 import { gameReducer, createInitialState } from "./gameReducer"
 import { getTier, getRerollCost } from "./rules"
 import { rollShopOptions, rollEvolutionReward, wouldEvolve, ownedIds } from "./shop"
-import { getEnemyFaction } from "./battle"
-import { STARTING_WAVE } from "./constants"
+import { getEnemyFactions } from "./battle"
+import { STARTING_WAVE, enemyFactionCount } from "./constants"
 import { heroProgress } from "../data/heroes"
 import { blueprintKey } from "../data/waves"
 
@@ -54,12 +54,13 @@ export default function GameProvider({ children }) {
 
         startRun: () => dispatch({
             type: "START_RUN",
-            enemyFaction: getEnemyFaction(state.selectedFactions),
+            enemyFactions: getEnemyFactions(state.selectedFactions, enemyFactionCount(state.difficulty)),
             shopOffers: rollShop(STARTING_WAVE, []),
         }),
         restartRun: () => dispatch({ type: "RESTART_RUN", shopOffers: rollShop(STARTING_WAVE, []) }),
         resetGame: () => dispatch({ type: "RESET_GAME" }),
         winBattle: reward => dispatch({ type: "BATTLE_WON", reward, shopOffers: rollShop(state.wave + 1) }),
+        revive: reward => dispatch({ type: "BATTLE_LOST_REVIVE", reward, shopOffers: rollShop(state.wave) }),
 
         rerollShop: () => dispatch({ type: "REROLL_SHOP", offers: rollShop(state.wave) }),
         buyUnit: (shopIndex, to) => dispatch({

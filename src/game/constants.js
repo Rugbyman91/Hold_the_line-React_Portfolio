@@ -28,4 +28,6 @@ export const DEFAULT_FACTION_AMOUNT = 2
 // Difficulty of the enemy waves (see waves.js); the first one is the default.
 // "test": the normal waves, but every tier in the market and TEST_GOLD to start with.
 export const DIFFICULTIES = ["normal", "hard", "test"]
+// Enemy factions per run: hard brings 2 (one in each row, which one in front is drawn per wave)
+export const enemyFactionCount = difficulty => (difficulty === "hard" ? 2 : 1)
 export const TEST_GOLD = 999

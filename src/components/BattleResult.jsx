@@ -2,6 +2,7 @@ import { NavLink } from "react-router"
 import ResolutionScreen from "./ResolutionScreen"
 import { useRunNavigation, handledBy } from "../hooks/useRunNavigation"
 import { FINAL_WAVE } from "../game/constants"
+import { hordeName } from "../game/battle"
 
 const ShieldEmblem = () => (
     <svg viewBox="0 0 64 64">
@@ -24,8 +25,16 @@ const CrownEmblem = () => (
     </svg>
 )
 
-// The screen shown after a battle; result is "won", "lost" or "victory"
-export default function BattleResult({ result, wave, reward, enemyFaction }) {
+const TorchEmblem = () => (
+    <svg viewBox="0 0 64 64">
+        <path d="M32 14c2 6-4 8-2 13" fill="none" stroke="#8b8478" strokeWidth="3" strokeLinecap="round" />
+        <path d="M20 30h24l-4 8H24z" fill="#6b5d4a" stroke="#4a3422" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M26 38h12l-3 22h-6z" fill="#4a3a2a" stroke="#4a3422" strokeWidth="3" strokeLinejoin="round" />
+    </svg>
+)
+
+// The screen shown after a battle; result is "won", "revived", "lost" or "victory"
+export default function BattleResult({ result, wave, reward, enemyFactions }) {
     if (result === "won") {
         return (
             <ResolutionScreen
@@ -41,6 +50,24 @@ export default function BattleResult({ result, wave, reward, enemyFaction }) {
         )
     }
 
+    if (result === "revived") {
+        return (
+            <ResolutionScreen
+                tone="revived"
+                ribbon="Extra life"
+                emblem={<TorchEmblem />}
+                title="The line bends"
+                actions={<NavLink to="/organiser" className="forged forged--blade">Back to the market</NavLink>}
+            >
+                <p className="resolution-text">
+                    The {hordeName(enemyFactions)} broke through at wave {wave}, but your extra life burns out to
+                    rally the troops. Strengthen your army and face wave {wave} again: the next defeat ends the run.
+                </p>
+                <div className="resolution-reward"><span className="coin" aria-hidden="true" /> +{reward} gold</div>
+            </ResolutionScreen>
+        )
+    }
+
     if (result === "lost") {
         return (
             <ResolutionScreen
@@ -50,7 +77,7 @@ export default function BattleResult({ result, wave, reward, enemyFaction }) {
                 title="The line is broken"
                 actions={<RunOverActions />}
             >
-                <p className="resolution-text">The {enemyFaction} horde broke through at wave {wave}.</p>
+                <p className="resolution-text">The {hordeName(enemyFactions)} broke through at wave {wave}.</p>
                 <RunOverHelp />
             </ResolutionScreen>
         )

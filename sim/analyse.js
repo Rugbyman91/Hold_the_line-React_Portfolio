@@ -10,7 +10,7 @@
 //   4. per character: its skill switched off in the line-ups that have it
 //   5. matchups: player skills and enemy skills on/off, per player × enemy faction
 //
-// The chance to win a run = the product of the 20 wave winrates of one run's line-ups (as in runs.js).
+// The chance to win a run = from the 20 wave winrates of one run's line-ups, with the revive (runOdds, as in runs.js).
 //
 // Run:   npm run sim:analyse                  all parts
 //        npm run sim:analyse -- --runs=10     line-ups of at most this many runs per matchup (default 10)
@@ -20,14 +20,16 @@
 
 import { factions } from "../src/data/characters"
 import { skillsOf, SKILLS } from "../src/game/skills/skills"
-import { seed, fight, mean, pad, lpad, writeCsv as writeCsvTo, progress } from "./lib"
-import { CLASSES, characterOf, NO_SKILLS, loadRuns as loadRunsFrom, enemyBoard } from "./lineups"
+import { seed, fight, mean, pad, lpad, writeCsv as writeCsvTo, progress, runOdds } from "./lib"
+import { CLASSES, characterOf, NO_SKILLS, loadRuns as loadRunsFrom, enemyBoard as enemyBoardOn, difficultyOf } from "./lineups"
 
 const args = process.argv.slice(2)
 const option = name => args.find(a => a.startsWith(`--${name}=`))?.split("=")[1]
 const RUNS = Number(option("runs") ?? 10)
 const BATTLES = Number(option("battles") ?? 30)
 const SOURCE = option("from") ?? "sim/results/runs"
+const DIFFICULTY = difficultyOf(SOURCE) // the waves the line-ups were made against
+const enemyBoard = (player, enemy, wave, enemySkills = true) => enemyBoardOn(player, enemy, wave, enemySkills, DIFFICULTY)
 const OUT_DIR = "sim/results/analyse"
 const SEED = 20261210
 const WAVES = Array.from({ length: 20 }, (_, i) => i + 1)
@@ -48,27 +50,27 @@ const loadRuns = () => Object.fromEntries(Object.entries(loadRunsFrom(`${SOURCE}
 // ---------------------------------------------------------------------------
 const withSkillsOf = (unit, race) => (unit ? { ...unit, id: race === null ? NO_SKILLS : characterOf(race, unit.class, unit.evolved).id } : null)
 
+// enemy: the possible boards of the wave (both row orders with 2 enemy factions), used in turn
 function winrate(board, enemy, seedBase) {
     let score = 0
     for (let k = 0; k < BATTLES; k++) {
         seed(seedBase + k * 7919)
-        score += fight(board, enemy.map(u => (u ? { ...u } : null)), { aStarts: true }).score
+        score += fight(board, enemy[k % enemy.length].map(u => (u ? { ...u } : null)), { aStarts: true }).score
     }
     return score / BATTLES
 }
 
-// Per run: the winrate of every wave; returns { perWave: [20 means], chance: mean of the products }
+// Per run: the winrate of every wave; returns { perWave: [20 means], chance: mean of the run chances }
 function measure(runs, player, transform, { enemySkills = true } = {}) {
     const perWave = WAVES.map(() => [])
     const chances = []
     runs.forEach((run, r) => {
-        let product = 1
-        run.boards.forEach((board, i) => {
+        const ps = run.boards.map((board, i) => {
             const p = winrate(board.map(transform), enemyBoard(player, run.enemy, i + 1, enemySkills), SEED + r * 1000 + i * 37)
             perWave[i].push(p)
-            product *= p
+            return p
         })
-        chances.push(product)
+        chances.push(runOdds(ps).chance)
     })
     return { perWave: perWave.map(mean), chance: mean(chances) }
 }
@@ -224,7 +226,7 @@ function reportMatchups({ result, cases }) {
 
 // ---------------------------------------------------------------------------
 const started = Date.now()
-console.log(`Faction analysis on the line-ups of ${SOURCE} (one faction alone): at most ${RUNS} runs per matchup, ${BATTLES} battles per line-up and wave`)
+console.log(`Faction analysis on the line-ups of ${SOURCE} (${DIFFICULTY}, one faction alone): at most ${RUNS} runs per matchup, ${BATTLES} battles per line-up and wave`)
 const all = loadRuns()
 reportStats()
 reportUsage(all)

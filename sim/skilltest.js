@@ -13,13 +13,14 @@
 
 import { SKILLS, skillsOf } from "../src/game/skills/skills"
 import { seed, fight, mean, pad, lpad, writeCsv, progress } from "./lib"
-import { characterOf, NO_SKILLS, loadRuns, enemyBoard } from "./lineups"
+import { characterOf, NO_SKILLS, loadRuns, enemyBoard, difficultyOf } from "./lineups"
 
 const args = process.argv.slice(2)
 const option = name => args.find(a => a.startsWith(`--${name}=`))?.split("=")[1]
 const RUNS = Number(option("runs") ?? 10)
 const BATTLES = Number(option("battles") ?? 30)
 const SOURCE = option("from") ?? "sim/results/runs"
+const DIFFICULTY = difficultyOf(SOURCE) // the waves the line-ups were made against
 const OUT_DIR = "sim/results/skilltest"
 const SEED = 20261211
 const SCALES = [1, 2, 3]
@@ -65,11 +66,11 @@ const lineUps = Object.entries(loadRuns(`${SOURCE}/waves.csv`, RUNS)).flatMap(([
     run.boards.map((board, i) => ({ player, enemy: run.enemy, wave: i + 1, board, seed: SEED + r * 1000 + i * 37 }))))
 
 function battles(entry, board, keep = false) {
-    const enemy = enemyBoard(entry.player, entry.enemy, entry.wave)
+    const enemy = enemyBoard(entry.player, entry.enemy, entry.wave, true, DIFFICULTY) // both row orders with 2 enemy factions
     const results = []
     for (let k = 0; k < BATTLES; k++) {
         seed(entry.seed + k * 7919)
-        results.push(fight(board, enemy.map(u => (u ? { ...u } : null)), { aStarts: true, keepBattle: keep }))
+        results.push(fight(board, enemy[k % enemy.length].map(u => (u ? { ...u } : null)), { aStarts: true, keepBattle: keep }))
     }
     return results
 }
@@ -94,7 +95,7 @@ function diagnose(events, key, slots) {
 // ---------------------------------------------------------------------------
 const rows = []
 const keys = ONLY.filter(k => TARGETS[k])
-console.log(`Skill test on the line-ups of ${SOURCE} (at most ${RUNS} runs per factions and enemy, ${BATTLES} battles per line-up)`)
+console.log(`Skill test on the line-ups of ${SOURCE}, ${DIFFICULTY} (at most ${RUNS} runs per factions and enemy, ${BATTLES} battles per line-up)`)
 
 keys.forEach((key, n) => {
     const [race, cls] = TARGETS[key]

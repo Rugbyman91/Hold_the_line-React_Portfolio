@@ -6,6 +6,7 @@ import BattleResult from '../components/BattleResult'
 import CharacterDetail from '../components/CharacterDetail'
 import './gameScreen.css'
 import './Battle.css'
+import { hordeName } from '../game/battle'
 
 const SPEEDS = [
     { label: "1x", multiplier: 1 },
@@ -15,7 +16,7 @@ const SPEEDS = [
 
 export default function Battle(){
     const boardRef = useRef(null)
-    const { teams, result, wave, reward, enemyFaction, speed, setSpeed, paused, setPaused } = useBattle(boardRef)
+    const { teams, result, wave, reward, enemyFactions, speed, setSpeed, paused, setPaused } = useBattle(boardRef)
 
     // The unit being looked at ({ index, source }). Looking at a unit pauses the battle;
     // it stays paused after closing, so you can look at more units before resuming.
@@ -31,7 +32,7 @@ export default function Battle(){
         <>
             {result && (
                 <Overlay>
-                    <BattleResult result={result} wave={wave} reward={reward} enemyFaction={enemyFaction} />
+                    <BattleResult result={result} wave={wave} reward={reward} enemyFactions={enemyFactions} />
                 </Overlay>
             )}
 
@@ -43,7 +44,7 @@ export default function Battle(){
 
             <div className="character-container battle-container">
                 <section className={`battle-field panel-moss ${paused ? "is-paused" : ""}`} ref={boardRef}>
-                    <span className="ribbon ribbon--terracotta battle-ribbon battle-ribbon--enemy">{enemyFaction} horde</span>
+                    <span className="ribbon ribbon--terracotta battle-ribbon battle-ribbon--enemy">{hordeName(enemyFactions)}</span>
                     <span className="ribbon ribbon--slate battle-ribbon battle-ribbon--team">Your army</span>
 
                     <div className="battle-controls">

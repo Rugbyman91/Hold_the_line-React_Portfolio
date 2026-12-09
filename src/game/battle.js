@@ -192,10 +192,21 @@ export function createEnemyTeam(wave) {
     return wave.team.map(unit => (unit ? { ...unit } : null))
 }
 
-export function getEnemyFaction(selectedFactions) {
-    const availableFactions = factions.filter(
-        faction => !selectedFactions.includes(faction)
-    )
-
-    return availableFactions[Math.floor(Math.random() * availableFactions.length)]
+// The enemy factions of a run: count different factions the player doesn't play
+export function getEnemyFactions(selectedFactions, count = 1) {
+    const available = factions.filter(faction => !selectedFactions.includes(faction))
+    const picked = []
+    while (picked.length < count && available.length) {
+        picked.push(available.splice(Math.floor(Math.random() * available.length), 1)[0])
+    }
+    return picked
 }
+
+// The rows of a wave: [front faction, back faction], drawn anew for every wave (not predictable)
+export function rowOrder(enemyFactions) {
+    if (enemyFactions.length < 2) return [enemyFactions[0], enemyFactions[0]]
+    return Math.random() < 0.5 ? [enemyFactions[0], enemyFactions[1]] : [enemyFactions[1], enemyFactions[0]]
+}
+
+// "orc horde", "orc & undead horde"
+export const hordeName = enemyFactions => `${enemyFactions.join(" & ")} horde`

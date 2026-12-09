@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { useGame } from "../game/GameContext"
-import { getWave, waveReward } from "../data/waves"
-import { createEnemyTeam, runBattle } from "../game/battle"
+import { getWave, waveReward, waveGold } from "../data/waves"
+import { createEnemyTeam, runBattle, rowOrder } from "../game/battle"
 import { FINAL_WAVE } from "../game/constants"
 import { playEvent } from "./battleAnimations"
 
@@ -10,16 +10,20 @@ const PAUSE_BETWEEN_TURNS = 1000
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-// Runs one battle when the page opens and reports the result: "won", "lost" or "victory".
+// Runs one battle when the page opens and reports the result: "won", "revived" (the first loss
+// of the run: back to the market for the same wave), "lost" or "victory".
 export function useBattle(boardRef) {
-    const { team, enemyFaction, wave, blueprint, winBattle, battleSpeed, setBattleSpeed } = useGame()
+    const { team, enemyFactions, wave, blueprint, winBattle, revive, reviveUsed, battleSpeed, setBattleSpeed } = useGame()
 
     // The battle is fought with the situation at the moment the page opens
     const [setup] = useState(() => {
-        const currentWave = getWave(wave, enemyFaction, blueprint)
+        // with 2 enemy factions, which one stands in front is drawn anew every wave
+        const currentWave = getWave(wave, rowOrder(enemyFactions), blueprint)
         return {
             wave,
             reward: waveReward(wave, blueprint), // the next wave's gold
+            reviveGold: waveGold(blueprint)[wave - 1], // the previous wave's reward (wave 1: the starting gold)
+            canRevive: !reviveUsed,
             teams: { team, enemy: createEnemyTeam(currentWave) },
         }
     })
@@ -43,7 +47,10 @@ export function useBattle(boardRef) {
     }
 
     const finishBattle = useEffectEvent(outcome => {
-        if (outcome === "lose") {
+        if (outcome === "lose" && setup.canRevive) {
+            revive(setup.reviveGold)
+            setResult("revived")
+        } else if (outcome === "lose") {
             setResult("lost")
         } else if (setup.wave < FINAL_WAVE) {
             winBattle(setup.reward)
@@ -104,8 +111,8 @@ export function useBattle(boardRef) {
         teams,
         result,
         wave: setup.wave,
-        reward: setup.reward,
-        enemyFaction,
+        reward: result === "revived" ? setup.reviveGold : setup.reward,
+        enemyFactions,
         speed: battleSpeed,
         setSpeed,
         paused,

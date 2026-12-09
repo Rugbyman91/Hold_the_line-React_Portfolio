@@ -8,7 +8,9 @@ import {
     battleOutcome,
     hasLivingUnits,
     createEnemyTeam,
-    getEnemyFaction,
+    getEnemyFactions,
+    rowOrder,
+    hordeName,
 } from "./battle"
 import { getWave } from "../data/waves"
 import { factions, getCharacterById } from "../data/characters"
@@ -180,17 +182,32 @@ describe("createEnemyTeam", () => {
     })
 })
 
-describe("getEnemyFaction", () => {
+describe("getEnemyFactions", () => {
     it("never picks one of the player's factions", () => {
         const playerFactions = ["human", "elf", "dwarf"]
         for (let i = 0; i < 50; i++) {
-            const enemy = getEnemyFaction(playerFactions)
+            const [enemy] = getEnemyFactions(playerFactions)
             expect(factions).toContain(enemy)
             expect(playerFactions).not.toContain(enemy)
         }
     })
 
     it("picks the only remaining faction", () => {
-        expect(getEnemyFaction(factions.filter(f => f !== "dragon"))).toBe("dragon")
+        expect(getEnemyFactions(factions.filter(f => f !== "dragon"))).toEqual(["dragon"])
+    })
+
+    it("picks 2 different factions for hard, also when the player has 5", () => {
+        const playerFactions = ["human", "elf", "dwarf", "orc", "beast"]
+        for (let i = 0; i < 20; i++) {
+            const enemies = getEnemyFactions(playerFactions, 2)
+            expect([...enemies].sort()).toEqual(["dragon", "undead"])
+        }
+    })
+
+    it("draws which faction stands in front, and names the horde", () => {
+        const orders = new Set(Array.from({ length: 40 }, () => rowOrder(["orc", "undead"]).join(">")))
+        expect([...orders].sort()).toEqual(["orc>undead", "undead>orc"])
+        expect(rowOrder(["orc"])).toEqual(["orc", "orc"])
+        expect(hordeName(["orc", "undead"])).toBe("orc & undead horde")
     })
 })

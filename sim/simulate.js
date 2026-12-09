@@ -1,4 +1,4 @@
-// Balance simulation, as described in Extra/SIMULATIE.md.
+// Balance simulation: tests per character, faction and wave.
 // Uses the game's own data, battle engine and skills (imported, never copied).
 //
 // Run:   npm run sim                      all tests (A-H)
@@ -7,7 +7,7 @@
 //        npm run sim -- --only=A,D        only some tests
 //        npm run sim -- --seed=123        another random seed
 //        npm run sim -- --out=before      CSV files in sim/results/before/
-//        npm run sim -- --only=H --tune-waves   wave scale tuning (SIMULATIE.md §12.4), then test H
+//        npm run sim -- --only=H --tune-waves   wave scale tuning, then test H
 // Output: a report in the terminal + CSV files (";" separated) in sim/results/.
 
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -64,7 +64,7 @@ function makeRoster(overrides = {}) {
 const budgetAt = wave => waveGold().slice(0, wave).reduce((sum, gold) => sum + gold, 0)
 
 // ---------------------------------------------------------------------------
-// The player model (SIMULATIE.md §3)
+// The player model
 // ---------------------------------------------------------------------------
 const power = c => c.hp * c.strength
 
@@ -275,7 +275,7 @@ function testEvolution(roster) {
 }
 
 // ---------------------------------------------------------------------------
-// Test H: difficulty (SIMULATIE.md §12). Per set of waves (normal/hard × std/he), per wave,
+// Test H: difficulty. Per set of waves (normal/hard × std/he), per wave,
 // per enemy faction: the random player (50% one faction, 50% two; never the enemy's faction;
 // "he" only players with human or elf, "std" only without) against the wave. The player starts.
 // ---------------------------------------------------------------------------

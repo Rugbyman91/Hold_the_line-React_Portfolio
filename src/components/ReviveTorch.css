@@ -1,0 +1,44 @@
+.revive-torch {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.revive-torch svg {
+  width: clamp(18px, 4vh, 28px);
+  height: clamp(27px, 6vh, 42px);
+}
+
+.revive-torch-label {
+  font: 700 clamp(10px, 1.8vh, 12px) var(--font-display); /* the buttons' font */
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.revive-torch.is-lit .revive-torch-label { color: var(--c-gold); }
+.revive-torch.is-out .revive-torch-label { color: var(--c-text-muted); }
+
+.revive-torch.is-lit svg { filter: drop-shadow(0 0 6px rgba(232, 116, 44, 0.6)); }
+
+.revive-torch-flame {
+  transform-origin: 16px 26px;
+  animation: revive-flicker 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes revive-flicker {
+  0%   { transform: scale(1, 1) rotate(-2deg); }
+  50%  { transform: scale(0.94, 1.06) rotate(1deg); }
+  100% { transform: scale(1.03, 0.96) rotate(2deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .revive-torch-flame { animation: none; }
+}
+
+/* In the market row: at the right edge, away from the reroll button */
+.slot-row-right .revive-torch {
+  margin-left: auto;
+  margin-right: clamp(10px, 2vw, 24px); /* plus the row padding: twice the space to the edge */
+}

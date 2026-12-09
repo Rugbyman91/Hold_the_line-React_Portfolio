@@ -2,8 +2,11 @@
 // Uses the game's own data, shop, waves and battle engine (imported, never copied).
 //
 // Every run is a normal game with all the randomness of the game:
-//   - factions: half of the runs 1 faction, half 2 (random); the enemy faction is drawn like in the
-//     game (getEnemyFaction: one faction the player doesn't play, for the whole run);
+//   - factions: half of the runs 1 faction, half 2 (random); the enemy factions are drawn like in the
+//     game (getEnemyFactions: 1 faction the player doesn't play, 2 on hard, for the whole run);
+//   - 2 enemy factions (hard): one per row, which one stands in front is drawn anew every wave
+//     (rowOrder). The player doesn't know it beforehand: it shops and places against both orders,
+//     the real battle gets a fresh draw;
 //   - waves: the blueprint set of those factions (blueprintKey: "he" with human or elf, else "std");
 //   - gold: the starting gold, then the next wave's gold for every win (waves.js); no interest;
 //   - shop: offers from rollShopOptions (the player's factions, the tiers unlocked at that wave,
@@ -32,17 +35,21 @@
 //     (a few rules of thumb, then swaps that win more often).
 //
 // Every run plays all 20 waves as if every battle were won, and measures the winrate of each wave
-// with fresh battles (N_CHECK). The chance to win that run = the product of those 20 winrates.
-// That is less noisy than counting won runs, and also gives the wave where runs end.
-// One real battle per wave is played too: "won" = all 20 of them won.
+// with fresh battles (N_CHECK). The chance to win that run comes from those 20 winrates, with the
+// revive (one extra life: the first lost wave is fought again, see runOdds). That is less noisy
+// than counting won runs, and also gives the wave where runs end.
+// One real battle per wave is played too: "won" = at most one of them lost (the revive: a lost
+// wave is fought once more with the same line-up).
+// Not modelled: the revive's extra gold and new market before the retry (so the chance is a bit low).
 // A faction's result = the mean over all runs it is in (alone or with another faction).
 // The runs are split over parallel processes (--serial: one process).
 //
 // Run:   npm run sim:runs                         2000 runs, normal difficulty
 //        npm run sim:runs -- --runs=500           another number of runs
 //        npm run sim:runs -- --factions=1         only runs with 1 faction (or --factions=2, =1,2)
-//        npm run sim:runs -- --difficulty=hard    the hard waves
+//        npm run sim:runs -- --difficulty=hard    the hard waves (2 enemy factions), in sim/results/runs/hard/
 //        npm run sim:runs -- --quick              fewer battles per estimate (a rough first look)
+//        npm run sim:runs -- --enemies=elf,beast  only these enemy factions (to check their factionScale)
 //        npm run sim:runs -- --seed=123 --out=map
 // Output: a report in the terminal + CSV files (";" separated) in sim/results/runs[/map]/.
 
@@ -53,10 +60,10 @@ import { join } from "node:path"
 import { buildRoster, factions } from "../src/data/characters"
 import { getWave, waveGold, blueprintKey } from "../src/data/waves"
 import { rollShopOptions, rollEvolutionReward, ownedIds } from "../src/game/shop"
-import { getEnemyFaction } from "../src/game/battle"
+import { getEnemyFactions, rowOrder } from "../src/game/battle"
 import { getTier } from "../src/game/rules"
-import { TEAM_SIZE, ROW_SIZE, BENCH_SIZE, REROLL_COST, FINAL_WAVE, EVOLUTION_REWARD_GOLD } from "../src/game/constants"
-import { seed, fight, mean, pad, lpad, writeCsv as writeCsvTo, progress } from "./lib"
+import { TEAM_SIZE, ROW_SIZE, BENCH_SIZE, REROLL_COST, FINAL_WAVE, EVOLUTION_REWARD_GOLD, enemyFactionCount } from "../src/game/constants"
+import { seed, fight, mean, pad, lpad, writeCsv as writeCsvTo, progress, runOdds } from "./lib"
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -73,9 +80,12 @@ const SWAPS = QUICK ? 8 : 16 // swap attempts per wave after the rules of thumb
 const N_SHOP = QUICK ? 10 : 16 // battles per purchase the player compares in the shop
 const SEED = Number(option("seed") ?? 20261209)
 const DIFFICULTY = option("difficulty") ?? "normal"
+const ENEMIES = option("enemies")?.split(",") // only these enemy factions (default: all)
+if (ENEMIES?.some(e => !factions.includes(e))) throw new Error(`Unknown enemy faction in --enemies=${ENEMIES}`)
 const AMOUNTS = (option("factions") ?? "1,2").split(",").map(Number) // factions per run, drawn evenly
 const WORKERS = Number(option("workers") ?? Math.min(16, cpus().length))
-const OUT_DIR = `sim/results/runs${option("out") ? `/${option("out")}` : ""}`
+// hard (and test) get their own folder by default, so the normal results stay
+const OUT_DIR = `sim/results/runs${option("out") ? `/${option("out")}` : DIFFICULTY !== "normal" ? `/${DIFFICULTY}` : ""}`
 const WAVES = Array.from({ length: FINAL_WAVE }, (_, i) => i + 1)
 const writeCsv = (name, header, rows) => writeCsvTo(OUT_DIR, name, header, rows)
 
@@ -286,13 +296,15 @@ function ruleOfThumbBoards(characters) {
     return boards
 }
 
-// Winrate of a board against the wave, with the same dice for every board (seeds)
+// Winrate of a board against the wave, with the same dice for every board (seeds).
+// enemy: the wave's board, or a list of boards (the possible row orders), used in turn.
 function winrate(board, enemy, seeds) {
+    const boards = Array.isArray(enemy[0]) ? enemy : [enemy]
     let score = 0
-    for (const s of seeds) {
+    seeds.forEach((s, k) => {
         seed(s)
-        score += fight(board, enemy.map(u => (u ? { ...u } : null)), { aStarts: true }).score
-    }
+        score += fight(board, boards[k % boards.length].map(u => (u ? { ...u } : null)), { aStarts: true }).score
+    })
     return score / seeds.length
 }
 
@@ -338,22 +350,33 @@ function playRun(run, params = PLAYER_PARAMS) {
     const nextSeed = () => { stream = (Math.imul(stream ^ (stream >>> 16), 0x45d9f3b) + 0x9E3779B9) >>> 0; return stream }
     seed(nextSeed())
     const playerFactions = drawFactions(run)
-    const enemyFaction = getEnemyFaction(playerFactions)
+    const enemyFactions = ENEMIES
+        ? getEnemyFactions([...playerFactions, ...factions.filter(f => !ENEMIES.includes(f))], enemyFactionCount(DIFFICULTY))
+        : getEnemyFactions(playerFactions, enemyFactionCount(DIFFICULTY))
     const key = blueprintKey(DIFFICULTY, playerFactions)
+    // the possible waves: 1 enemy faction = 1 board; 2 = both row orders
+    const orders = enemyFactions.length > 1 ? [enemyFactions, [...enemyFactions].reverse()] : [enemyFactions]
     const gold = waveGold(key)
 
     const state = { units: [], gold: gold[0], rerolls: 0, rewardUnits: 0, rewardGold: 0 }
     const waves = []
     let alive = true
+    let reviveUsed = false
 
     for (const wave of WAVES) {
         seed(nextSeed())
-        const enemy = getWave(wave, enemyFaction, key).team
+        const boards = orders.map(order => getWave(wave, order, key).team)
+        const enemy = boards.length > 1 ? boards : boards[0]
         shopRound(state, playerFactions, wave, params, enemy, nextSeed)
         const { board } = chooseLineUp(state.units, enemy, nextSeed)
         const p = winrate(board, enemy, Array.from({ length: N_CHECK }, nextSeed))
         seed(nextSeed())
-        const won = fight(board, enemy.map(u => (u ? { ...u } : null)), { aStarts: true }).score === 1
+        const rows = rowOrder(enemyFactions) // the real battle: a fresh draw of who stands in front
+        let won = fight(board, getWave(wave, rows, key).team, { aStarts: true }).score === 1
+        if (!won && !reviveUsed) {
+            reviveUsed = true
+            won = fight(board, getWave(wave, rowOrder(enemyFactions), key).team, { aStarts: true }).score === 1
+        }
         if (!won) alive = false
 
         const fielded = board.filter(Boolean)
@@ -368,9 +391,9 @@ function playRun(run, params = PLAYER_PARAMS) {
         state.gold += gold[wave] ?? 0 // the gold of the next wave (as if this one was won)
     }
 
-    const chance = waves.reduce((product, w) => product * w.p, 1)
+    const { chance } = runOdds(waves.map(w => w.p))
     return {
-        run, factions: playerFactions, enemy: enemyFaction, variant: key,
+        run, factions: playerFactions, enemies: enemyFactions, enemy: enemyFactions.join("+"), variant: key,
         waves, chance, won: alive, rerolls: state.rerolls, rewardUnits: state.rewardUnits, rewardGold: state.rewardGold,
     }
 }
@@ -379,12 +402,15 @@ function playRun(run, params = PLAYER_PARAMS) {
 // Report
 // ---------------------------------------------------------------------------
 const pp = v => `${(v * 100).toFixed(1)}`
-const TARGET = 0.85 // the aim: ±85% of the runs won on average
-const MARGIN = 0.1 // a faction may be clearly stronger or weaker: 75-95% is fine
+// The aim per difficulty: runs won on average, and the margin per faction
+// (factions may be clearly stronger or weaker): normal 75-95%, hard 45-65%
+const AIMS = { normal: 0.85, hard: 0.55 }
+const TARGET = AIMS[DIFFICULTY] ?? AIMS.normal
+const MARGIN = 0.1
 const label = runs => runs.factions.join("+")
 
 function report(runs) {
-    console.log(`\n=== ${runs.length} runs (${AMOUNTS.join(" or ")} factions, enemy and shop at random), difficulty ${DIFFICULTY} ===`)
+    console.log(`\n=== ${runs.length} runs (${AMOUNTS.join(" or ")} factions, ${enemyFactionCount(DIFFICULTY)} enemy faction(s), enemy and shop at random), difficulty ${DIFFICULTY} ===`)
     const chance = list => mean(list.map(x => x.chance))
     const won = list => `${list.filter(x => x.won).length}/${list.length}`
     const of = faction => runs.filter(x => x.factions.includes(faction))
@@ -401,7 +427,7 @@ function report(runs) {
     console.log(`  ${pad("all runs", 8)}${lpad(pp(chance(runs)), 7)}${lpad("", 20)}${lpad(won(runs), 10)}`)
 
     console.log(`\nAgainst each enemy faction (%): mean over the runs that met it`)
-    console.log(`  ${factions.map(e => `${e} ${pp(chance(runs.filter(x => x.enemy === e)))}`).join(", ")}`)
+    console.log(`  ${factions.filter(e => runs.some(x => x.enemies.includes(e))).map(e => `${e} ${pp(chance(runs.filter(x => x.enemies.includes(e))))}`).join(", ")}`)
     console.log(`  Blueprint sets: ${[...new Set(runs.map(x => x.variant))].sort().map(v => `${v} ${pp(chance(runs.filter(x => x.variant === v)))}`).join(", ")}`)
 
     const duos = [...new Set(runs.filter(x => x.factions.length === 2).map(label))]
@@ -419,11 +445,12 @@ function report(runs) {
         console.log(`  ${pad(faction, 8)}${perWave.map((p, i) => lpad(`${Math.round(p * 100)}${i === worst ? "!" : ""}`, 5)).join("")}`)
     }
 
-    console.log(`\nWhere runs end (% of runs that end on that wave, from the winrates; 'end' = the whole run won)`)
+    console.log(`\nWhere runs end (% of runs that end on that wave, from the winrates with the revive; 'end' = the whole run won)`)
     console.log(`  ${pad("", 8)}${WAVES.map(w => lpad(`w${w}`, 5)).join("")}${lpad("end", 6)}`)
     for (const faction of factions) {
         const list = of(faction)
-        const ends = WAVES.map(w => mean(list.map(x => x.waves.slice(0, w - 1).reduce((a, v) => a * v.p, 1) * (1 - x.waves[w - 1].p))))
+        const odds = list.map(x => runOdds(x.waves.map(v => v.p)).ends)
+        const ends = WAVES.map(w => mean(odds.map(e => e[w - 1])))
         console.log(`  ${pad(faction, 8)}${ends.map(e => lpad(Math.round(e * 100), 5)).join("")}${lpad(pp(chance(list)), 6)}`)
     }
 
@@ -452,7 +479,7 @@ const runsOfPart = part => Array.from({ length: RUNS }, (_, run) => run).filter(
 if (EMIT) {
     writeFileSync(EMIT, JSON.stringify(runsOfPart(Number(option("part"))).map(run => playRun(run))))
 } else {
-    console.log(`Run simulation, difficulty ${DIFFICULTY}${QUICK ? " (quick)" : ""}, seed ${SEED}`)
+    console.log(`Run simulation, difficulty ${DIFFICULTY}${QUICK ? " (quick)" : ""}, seed ${SEED}${ENEMIES ? `, enemies only ${ENEMIES.join(", ")}` : ""}`)
     console.log(`Player: ${AMOUNTS.join(" or ")} random factions, base + evolved only (no hero), with the evolution reward. ${RUNS} runs; ${N_PLACE} battles per line-up, ${N_CHECK} for the winrate per wave`)
     console.log(`Player model: ${JSON.stringify(PLAYER_PARAMS)}`)
     const started = Date.now()

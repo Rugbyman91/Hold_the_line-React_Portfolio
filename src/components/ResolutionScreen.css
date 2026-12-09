@@ -24,6 +24,10 @@
   background: linear-gradient(180deg, #e6d6b6, #cfb98e);
 }
 
+.resolution-screen--revived {
+  background: linear-gradient(180deg, #e6d6b6, #cfb98e);
+}
+
 .resolution-screen--victory {
   background: linear-gradient(180deg, #f2e6c8, #e0c98f);
   border-color: #b8862e;
@@ -39,6 +43,7 @@
 
 .resolution-screen--won .resolution-ribbon { --ribbon-bg: #3f5a2e; --ribbon-fg: #f1ead6; }
 .resolution-screen--lost .resolution-ribbon { --ribbon-bg: #8e3b22; --ribbon-fg: #fdebd9; }
+.resolution-screen--revived .resolution-ribbon { --ribbon-bg: #b0612a; --ribbon-fg: #fdebd9; }
 .resolution-screen--victory .resolution-ribbon { --ribbon-bg: var(--c-gold); --ribbon-fg: #1a1206; }
 
 .resolution-emblem svg {

@@ -72,6 +72,9 @@ export default function HowToPlay(){
                 <li>The battle resolves automatically, units target each other at random.</li>
                 <li>Every unit has a skill: shields, poison, summons, extra hits and more. Tap a unit twice to read what its skill does,
                     and how it gets stronger when the unit evolves.</li>
+                <li>Extra Life: every run has one extra life, shown by the torch next to the market. After your first lost battle you go
+                    back to the market with the same army, get the previous wave's gold once more and fight that wave again. The torch
+                    then goes out: the next defeat ends the run.</li>
                 <li>Returning to the home screen resets all progress.</li>
                 <li>Having fun is encouraged, but at your own discretion, of course.</li>
             </ul>

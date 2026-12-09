@@ -12,9 +12,9 @@ export function ShopProtection() {
 }
 
 export function BattleProtection() {
-    const { enemyFaction, hasTeam } = useGame()
+    const { enemyFactions, hasTeam } = useGame()
 
-    if (enemyFaction === null || !hasTeam) {
+    if (enemyFactions === null || !hasTeam) {
         return <Navigate to="/" replace />
     }
 

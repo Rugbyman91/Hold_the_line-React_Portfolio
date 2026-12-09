@@ -117,7 +117,8 @@ export function startBattle(battle) {
 }
 
 // One turn of one side:
-// poison -> onTurn skills -> burn -> attack -> the target's reactions -> onAttack skills.
+// poison -> onTurn skills -> burn -> attack -> the target's reactions -> onAttack skills
+// -> allyAttack skills of its side (itself too), when the attacker is hurt and still alive.
 // A unit without strength (weakened to 0) skips its attack.
 export function takeTurn(battle, teamIndex) {
     return collectEvents(battle, () => {
@@ -137,6 +138,10 @@ export function takeTurn(battle, teamIndex) {
         const damage = dealDamage(battle, target, attackDamage(battle, attacker, target), attacker, "attack")
         reactToHit(battle, target, attacker, damage)
         fireSkills(battle, "onAttack", attacker, { target, damage })
+        if (attacker.hp > 0 && attacker.hp < attacker.maxHp) {
+            const aura = { healed: 0 } // the share of max health healed after this attack, for capped heals
+            for (const ally of alive(battle.teams[teamIndex])) fireSkills(battle, "allyAttack", ally, { attacker, aura })
+        }
     })
 }
 

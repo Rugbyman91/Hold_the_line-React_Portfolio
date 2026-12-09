@@ -1,0 +1,84 @@
+/* =========================
+   EVOLUTION REWARD (popup)
+========================= */
+
+.evolution-reward {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 3vh, 22px);
+
+  margin: auto;
+  padding: 16px;
+  color: var(--c-text);
+}
+
+/* A parchment banner with notched ends */
+.evolution-reward-banner {
+  margin: 0;
+  padding: clamp(8px, 2vh, 14px) clamp(40px, 7vw, 70px);
+
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(20px, 4.4vh, 30px);
+  letter-spacing: 0.18em;
+  white-space: nowrap;
+  color: var(--c-ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+
+  background: linear-gradient(180deg, #ead8ae, #d6bf8f 60%, #c8ad78);
+  clip-path: polygon(0 0, 100% 0, 95% 50%, 100% 100%, 0 100%, 5% 50%);
+  filter: drop-shadow(0 4px 0 #0a0604);
+}
+
+.evolution-reward-text {
+  margin: calc(clamp(10px, 3vh, 22px) * -0.5) 0 0;
+  font-size: clamp(12px, 2.2vh, 15px);
+  text-align: center;
+  color: var(--c-text-dim);
+}
+
+/* Bigger cards than on the board */
+.evolution-reward-options {
+  --slot-h: clamp(120px, 28vh, 200px);
+  --slot-w: calc(var(--slot-h) * 0.8);
+  --card-font: clamp(11px, calc(var(--slot-h) * 0.08), 16px);
+
+  display: flex;
+  gap: clamp(20px, 4vw, 44px);
+  padding: 6px 0 10px;
+}
+
+.evolution-reward-option {
+  transition: transform 0.12s, opacity 0.12s;
+}
+
+.evolution-reward-option.is-chosen {
+  transform: translateY(-10px) scale(1.04);
+}
+
+.evolution-reward-option.is-chosen .card {
+  outline: 3px solid #ffd86b;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.evolution-reward-option.is-passed {
+  opacity: 0.55;
+}
+
+.evolution-reward-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+/* "Choose" stays plain grey until a unit is chosen */
+.evolution-reward-actions .forged:disabled {
+  opacity: 0.55;
+  filter: grayscale(1) drop-shadow(0 4px 0 #0a0604);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evolution-reward-option { transition: none; }
+}

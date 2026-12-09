@@ -286,18 +286,6 @@ describe("triggers", () => {
         expect(unitAt(battle, "team", 1).strength).toBe(16)
     })
 
-    it("Radiance fires for every full 25% of health lost, damage adds up", () => {
-        const battle = battleWith({ 0: unit(100, 1), 1: unit(100, 1), 2: unit(100, 1) }, { 0: unit(100, 1) }, { "team:0": ["radiance"] })
-        const guardian = unitAt(battle, "team", 0)
-        const count = () => battle.events.filter(e => e.type === "skill" && e.skill === "radiance").length
-
-        dealDamage(battle, guardian, 20, null)
-        expect(count()).toBe(0)
-        dealDamage(battle, guardian, 10, null) // 30 lost
-        expect(count()).toBe(1)
-        dealDamage(battle, guardian, 25, null) // 55 lost
-        expect(count()).toBe(2)
-    })
 
     it("Bramble Dance fires only the first time below 50%", () => {
         const battle = battleWith({ 0: unit(100, 1) }, { 0: unit(100, 1) }, { "team:0": ["brambleDance"] })
@@ -342,7 +330,7 @@ describe("triggers", () => {
         unitAt(battle, "team", 1).maxHp = 100
         fireSkills(battle, "onTurn", unitAt(battle, "team", 0))
 
-        expect(unitAt(battle, "team", 1).hp).toBe(62)
+        expect(unitAt(battle, "team", 1).hp).toBe(70) // 50 + 20% of 100
     })
 })
 
@@ -497,5 +485,100 @@ describe("heroes", () => {
         startBattle(battle)
         expect(battle.teams[0].map(u => u.strength)).toEqual([19, 19])
         expect(battle.teams[1].map(u => u.strength)).toEqual([20, 20])
+    })
+})
+
+describe("elf and dragon skills", () => {
+    it("Shadow Step strikes the backline, the frontline once it has fallen, a taunt first", () => {
+        const battle = battleWith({ 0: unit(100, 10) }, { 0: unit(100, 1), 4: unit(100, 1), 5: unit(100, 1) }, { "team:0": ["shadowStep"] })
+        const rogue = unitAt(battle, "team", 0)
+        for (let i = 0; i < 20; i++) expect(chooseTarget(rogue, battle.teams[1]).row).toBe("back")
+
+        unitAt(battle, "enemy", 0).status.taunt = 1
+        expect(chooseTarget(rogue, battle.teams[1]).row).toBe("front")
+
+        unitAt(battle, "enemy", 0).status.taunt = 0
+        unitAt(battle, "enemy", 4).hp = 0
+        unitAt(battle, "enemy", 5).hp = 0
+        expect(chooseTarget(rogue, battle.teams[1]).row).toBe("front")
+    })
+
+    it("only an evolved Shadow Step strikes before battle (30% strength)", () => {
+        for (const [evolved, hp] of [[false, 100], [true, 94]]) {
+            const battle = battleWith({ 0: unit(100, 20, { evolved }) }, { 0: unit(100, 1), 4: unit(100, 1) }, { "team:0": ["shadowStep"] })
+            startBattle(battle)
+            expect(unitAt(battle, "enemy", 4).hp).toBe(hp)
+            expect(unitAt(battle, "enemy", 0).hp).toBe(100)
+        }
+    })
+
+    it("Ancient Aura gives every other ally +10% strength (evolved +15%), not itself", () => {
+        const battle = battleWith({ 0: unit(100, 10), 1: unit(100, 20), 2: unit(100, 30, { evolved: true }) }, { 0: unit(100, 1) },
+            { "team:0": ["ancientAura"], "team:2": ["ancientAura"] })
+        startBattle(battle)
+        // 0: +15% from 2 -> 12 (rounded 11.5); 1: +10% +15% -> 25; 2: +10% -> 33
+        expect([0, 1, 2].map(i => unitAt(battle, "team", i).strength)).toEqual([12, 25, 33])
+    })
+
+    it("Ancient Auras add up to at most +30%", () => {
+        const battle = battleWith(
+            { 0: unit(100, 100), 1: unit(100, 1), 2: unit(100, 1), 3: unit(100, 1), 4: unit(100, 1) }, { 0: unit(100, 1) },
+            { "team:1": ["ancientAura"], "team:2": ["ancientAura"], "team:3": ["ancientAura"], "team:4": ["ancientAura"] })
+        startBattle(battle)
+        expect(unitAt(battle, "team", 0).strength).toBe(130)
+    })
+
+    it("Shadow Breath Weakens the target 2 (evolved 3) and its neighbours 1", () => {
+        for (const [evolved, middle] of [[false, 2], [true, 3]]) {
+            const battle = battleWith({ 0: unit(100, 5, { evolved }) }, { 0: unit(100, 1), 1: unit(100, 1), 2: unit(100, 1) },
+                { "team:0": ["shadowBreath"] })
+            battle.teams[1][1].status.taunt = 1
+            takeTurn(battle, 0)
+            expect([0, 1, 2].map(i => unitAt(battle, "enemy", i).status.weaken)).toEqual([1, middle, 1])
+        }
+    })
+
+    it("Radiance: while the guardian stands, a hurt ally heals 8% of its max health after attacking", () => {
+        const battle = battleWith({ 0: unit(100, 5), 4: unit(100, 1) }, { 0: unit(500, 1) }, { "team:4": ["radiance"] })
+        const fighter = unitAt(battle, "team", 0)
+
+        takeTurn(battle, 0) // unhurt: no heal
+        expect(fighter.hp).toBe(100)
+
+        fighter.hp = 50
+        takeTurn(battle, 0) // the unhurt guardian attacks: nobody heals
+        expect(fighter.hp).toBe(50)
+        takeTurn(battle, 0) // the hurt fighter attacks
+        expect(fighter.hp).toBe(58)
+
+        unitAt(battle, "team", 4).hp = 0
+        fighter.hp = 50
+        takeTurn(battle, 0)
+        expect(fighter.hp).toBe(50)
+    })
+
+    it("Radiances add up to at most 24% per attack", () => {
+        const battle = battleWith({ 0: unit(100, 5), 4: unit(100, 1, { evolved: true }), 5: unit(100, 1, { evolved: true }), 6: unit(100, 1) },
+            { 0: unit(500, 1) }, { "team:4": ["radiance"], "team:5": ["radiance"], "team:6": ["radiance"] })
+        const fighter = unitAt(battle, "team", 0)
+        fighter.hp = 50
+        takeTurn(battle, 0)
+        expect(fighter.hp).toBe(74) // 12% + 12% (+ 8% capped away)
+    })
+
+    it("Fey Ring grows a Thornling in the place of each fallen ally, at most 3 times", () => {
+        const battle = battleWith(
+            { 0: unit(10, 1), 1: unit(10, 1), 2: unit(10, 1), 3: unit(10, 1), 4: unit(100, 1) }, { 0: unit(100, 1) },
+            { "team:4": ["feyRing"] })
+        for (const i of [0, 1, 2, 3]) dealDamage(battle, unitAt(battle, "team", i), 50, null)
+        const thornlings = summoned(battle, "team")
+        expect(thornlings).toHaveLength(3)
+        expect(thornlings.map(u => u.col).sort()).toEqual([0, 1, 2])
+    })
+
+    it("the Feycaller has 8 extra health (42, evolved 86)", async () => {
+        const { baseCharacters, evolutionCharacters } = await import("../../data/characters")
+        expect(baseCharacters.find(c => c.id === 48).hp).toBe(42)
+        expect(evolutionCharacters.find(c => c.id === 48).hp).toBe(86)
     })
 })

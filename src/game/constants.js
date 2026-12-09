@@ -4,6 +4,11 @@ export const TEAM_SIZE = ROW_SIZE * 2 // frontrow (0-3) + backrow (4-7)
 export const BENCH_SIZE = 5
 export const SHOP_SIZE = 3
 export const REROLL_COST = 1 // the first reroll of every round is free
+export const MAX_TIER = 4
+
+// Evolution reward: after 3 copies merge, a free pick of REWARD_CHOICES units (or the gold)
+export const REWARD_CHOICES = 3
+export const EVOLUTION_REWARD_GOLD = 3
 
 // Run setup
 export const STARTING_GOLD = 4 // = the gold of wave 1 (see waves.js)

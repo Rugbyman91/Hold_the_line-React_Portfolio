@@ -215,6 +215,13 @@ main {
   color: #f6c9b0;
 }
 
+/* Taking gold instead (evolution reward): red iron */
+.forged--red {
+  --forged-edge: linear-gradient(90deg, #6b1010, #d33a2a 50%, #7a1414);
+  --forged-iron: linear-gradient(180deg, #8e2318, #5e130d 60%, #741a12);
+  color: #ffe6d6;
+}
+
 /* Small square controls (reroll, +/-, speed) */
 .forged--chip {
   --forged-h: clamp(32px, 7vh, 46px);

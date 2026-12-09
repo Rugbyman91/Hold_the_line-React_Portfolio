@@ -9,11 +9,17 @@ import {
     DEFAULT_FACTION_AMOUNT,
     DIFFICULTIES,
     TEST_GOLD,
+    EVOLUTION_REWARD_GOLD,
 } from "./constants"
 
 // The reducer is pure: anything random (enemy faction, shop offers) is decided by the
 // caller and passed in the action. A position on the board is { source, index } where
 // source is "team" or "bench" (the same names the UI uses).
+//
+// Evolution reward: when a purchase (or a reward unit) makes 3 copies merge, state.reward holds
+// the choice { evolved, options }: the options come with the action (the caller rolls them, see
+// rollEvolutionReward). While a reward is open, nothing else in the shop or on the board can
+// happen; the player picks a unit (CHOOSE_REWARD) or the gold (TAKE_REWARD_GOLD).
 
 const BOARDS = ["team", "bench"]
 const isBoard = source => BOARDS.includes(source)
@@ -29,6 +35,7 @@ function createRunState(shopOffers, difficulty) {
         wallet: difficulty === "test" ? TEST_GOLD : STARTING_GOLD,
         wave: STARTING_WAVE,
         shop: createShop(shopOffers),
+        reward: null,
     }
 }
 
@@ -46,7 +53,17 @@ function copyBoards(state) {
     return { team: [...state.team], bench: [...state.bench] }
 }
 
+// The reward after a merge, if the caller rolled options for it
+function rewardAfter(evolved, rewardOptions) {
+    return evolved && rewardOptions?.length ? { evolved, options: rewardOptions } : null
+}
+
+// Waiting for the reward choice: these actions have to wait
+const BLOCKED_BY_REWARD = ["BUY_UNIT", "SELL_UNIT", "MOVE_UNIT", "REROLL_SHOP", "FORGE_HERO", "BATTLE_WON"]
+
 export function gameReducer(state, action) {
+    if (state.reward && BLOCKED_BY_REWARD.includes(action.type)) return state
+
     switch (action.type) {
 
         // ---------- Faction selection ----------
@@ -128,7 +145,7 @@ export function gameReducer(state, action) {
             if (boards[to.source][to.index] !== null) return state
 
             boards[to.source][to.index] = { ...offer }
-            checkUpgrade(offer.id, boards.team, boards.bench)
+            const evolved = checkUpgrade(offer.id, boards.team, boards.bench)
 
             const offers = [...state.shop.offers]
             offers[shopIndex] = null
@@ -138,8 +155,29 @@ export function gameReducer(state, action) {
                 ...boards,
                 wallet: state.wallet - offer.price,
                 shop: { ...state.shop, offers },
+                reward: rewardAfter(evolved, action.rewardOptions),
             }
         }
+
+        // The chosen unit goes to the first free reserve slot, else the first free line-up slot.
+        // It can complete another evolution (with its own reward: rewardOptions).
+        case "CHOOSE_REWARD": {
+            const unit = state.reward?.options[action.index]
+            if (!unit) return state
+
+            const boards = copyBoards(state)
+            const source = boards.bench.includes(null) ? "bench" : "team"
+            const index = boards[source].indexOf(null)
+            if (index === -1) return state
+
+            boards[source][index] = { ...unit }
+            const evolved = checkUpgrade(unit.id, boards.team, boards.bench)
+            return { ...state, ...boards, reward: rewardAfter(evolved, action.rewardOptions) }
+        }
+
+        case "TAKE_REWARD_GOLD":
+            if (!state.reward) return state
+            return { ...state, wallet: state.wallet + EVOLUTION_REWARD_GOLD, reward: null }
 
         case "SELL_UNIT": {
             const { from } = action

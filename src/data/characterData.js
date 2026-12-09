@@ -576,6 +576,7 @@ export const characterDefinitions = [
     race: "elf",
     class: "summoner",
     name: "Feycaller",
+    hpBonus: 8, // flat extra health (before the evolution factor)
     evoName: "Fey Sovereign",
     image: "./cardimages/cards/feycaller.webp",
     detailImage: "./cardimages/feycaller-full.png",

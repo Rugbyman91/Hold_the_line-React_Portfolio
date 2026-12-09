@@ -9,6 +9,7 @@ import CharacterDetail from '../components/CharacterDetail'
 import Overlay from '../components/Overlay'
 import ForgeHero from '../components/ForgeHero'
 import SummonHero from '../components/SummonHero'
+import EvolutionReward from '../components/EvolutionReward'
 import './gameScreen.css'
 import './Organiser.css'
 
@@ -19,7 +20,9 @@ const ROW_LABELS = [
 
 export default function Organiser(){
 
-    const { team, bench, shop, hasTeam, rerollCost, heroes, forgeHero } = useGame()
+    const {
+        team, bench, shop, hasTeam, rerollCost, heroes, forgeHero, reward, chooseReward, takeRewardGold, evolvesWith,
+    } = useGame()
     const {
         startDrag, drop, tap, selected, selectedUnit, canSell, sellSelected, reroll, detailUnit, closeDetail,
     } = useUnitControls()
@@ -39,12 +42,18 @@ export default function Organiser(){
                 isSelected={selected?.source === source && selected.index === index}
                 {...slotProps}
                 {...extraProps}
+                evolveReady={source === "shop" && evolvesWith(units[index])}
             />
         ))
     }
 
     return(
         <>
+            {reward && (
+                <Overlay>
+                    <EvolutionReward reward={reward} evolvesWith={evolvesWith} onChoose={chooseReward} onGold={takeRewardGold} />
+                </Overlay>
+            )}
             {summoning && (
                 <Overlay onClose={() => setSummoning(null)}>
                     <ForgeHero

@@ -15,13 +15,17 @@
 //   quarterHpLost   every full 25% of its max health it has lost (damage taken adds up)
 //   attackModifier  passive: changes the damage of its own attacks (modifier + value)
 //   allySummoned    a summoned unit appears on its own side (summoned)
+//   allyAttack      a unit on its own side (itself too) attacked and is hurt (attacker, aura)
 //
 // Extra skill fields
 //   phase   battleStart order: 1 first, then the normal start skills (no phase), then 2, then 3
 //   limit   the skill works at most this many times per battle
 //   every   only every n-th time the trigger happens
 //   hard    fields that change for an enemy hero on hard difficulty (also per action)
-// Extra action fields: cycle (statuses used in turn), once (each target only once per unit)
+//   targeting  "backline": its attacks go past the frontline (taunt still comes first)
+//   triggerLabel  the glossary's label instead of the trigger's
+// Extra action fields: cycle (statuses used in turn), once (each target only once per unit),
+// evolvedOnly (only evolved units do this action; a skill without actions left doesn't fire)
 //
 // description / evoDescription are shown in the detail screen and the glossary.
 
@@ -40,7 +44,7 @@ export const TOKENS = {
     golem: { name: "Golem", plural: "Golems", kind: "token", value: 14, row: "front", skills: ["guard", "thornHide"] },
 }
 
-// The statuses that count as "different statuses" (Exploit, Elemental Fury, Attunement, ...)
+// The statuses that count as "different statuses" (Exploit, Attunement, ...)
 export const AILMENTS = ["poison", "burn", "weaken", "daze"]
 
 const summonText = (token, place) => ({
@@ -320,19 +324,20 @@ export const SKILLS = {
     },
     shadowBreath: {
         name: "Shadow Breath",
-        description: "Attacks Weaken the target (Weaken 1).",
-        evoDescription: "Attacks Weaken the target (Weaken 2).",
+        description: "Attacks Weaken the target (Weaken 2) and the units left and right of it (Weaken 1).",
+        evoDescription: "Attacks Weaken the target (Weaken 3) and the units left and right of it (Weaken 1).",
         trigger: "onAttack",
-        actions: [{ effect: "status", status: "weaken", target: "target", value: 1, evo: { value: 2 } }],
+        actions: [
+            { effect: "status", status: "weaken", target: "target", value: 2, evo: { value: 3 } },
+            { effect: "status", status: "weaken", target: "targetNeighbors", value: 1 },
+        ],
     },
-    elementalFury: {
-        name: "Elemental Fury",
-        description: "Attacks deal 30% more damage to a target with at least one status.",
-        evoDescription: "Attacks deal 40% more damage to a target with at least one status.",
-        trigger: "attackModifier",
-        modifier: "vsAilment",
-        value: 0.3,
-        evoValue: 0.4,
+    ancientAura: {
+        name: "Ancient Aura",
+        description: "Before battle, every other ally gets 10% more strength (Ancient Auras add up to at most 30%).",
+        evoDescription: "Before battle, every other ally gets 15% more strength (Ancient Auras add up to at most 30%).",
+        trigger: "battleStart",
+        actions: [{ effect: "strengthShare", target: "otherAllies", value: 0.1, max: 0.3, evo: { value: 0.15 } }],
     },
     whelpClutch: {
         name: "Whelp Clutch",
@@ -372,31 +377,34 @@ export const SKILLS = {
     },
     healingLight: {
         name: "Healing Light",
-        description: "At the start of its turn, heals the weakest ally for 12%.",
+        description: "At the start of its turn, heals the weakest ally for 20% of its max health.",
+        evoDescription: "At the start of its turn, heals the weakest ally for 30% of its max health.",
         trigger: "onTurn",
-        actions: [{ effect: "heal", target: "weakestAlly", base: "targetMaxHp", value: 0.12 }],
+        actions: [{ effect: "heal", target: "weakestAlly", base: "targetMaxHp", value: 0.2, evo: { value: 0.3 } }],
     },
-    groveStrike: {
-        name: "Grove Strike",
-        description: "Attacks deal 4 extra damage for every token and minion on its side.",
-        evoDescription: "Attacks deal 5 extra damage for every token and minion on its side.",
-        trigger: "attackModifier",
-        modifier: "perOwnSummon",
-        value: 4,
-        evoValue: 5,
+    shadowStep: {
+        name: "Shadow Step",
+        description: "Attacks a random backline enemy, the frontline only once the backline has fallen. A Taunt still comes first.",
+        evoDescription: "Attacks a random backline enemy, the frontline only once the backline has fallen. A Taunt still comes first. Before battle, strikes a random backline enemy for 30% strength.",
+        trigger: "battleStart",
+        triggerLabel: "Always",
+        targeting: "backline",
+        actions: [{ effect: "damage", target: "randomEnemyBack", base: "strength", value: 0.3, evolvedOnly: true }],
     },
     radiance: {
         name: "Radiance",
-        description: "For every 25% of its health it loses, heals 2 random allies for 18%.",
-        trigger: "quarterHpLost",
-        actions: [{ effect: "heal", target: "randomAllies", count: 2, base: "targetMaxHp", value: 0.18 }],
+        description: "As long as it stands, every ally (itself too) heals 8% of its max health after its attack (Radiances add up to at most 24%).",
+        evoDescription: "As long as it stands, every ally (itself too) heals 12% of its max health after its attack (Radiances add up to at most 24%).",
+        trigger: "allyAttack",
+        actions: [{ effect: "auraHeal", target: "attacker", value: 0.08, max: 0.24, evo: { value: 0.12 } }],
     },
     feyRing: {
         name: "Fey Ring",
-        description: "When the first ally falls, a Thornling (token, 6) grows in every free frontline place.",
-        evoDescription: "When the first ally falls, an evolved Thornling (12) grows in every free frontline place.",
-        trigger: "firstAllyDeath",
-        actions: [{ effect: "summon", target: "self", token: "thornling", at: "frontline" }],
+        description: "Every time an ally falls (at most 3 times), a Thornling (token, 6) grows in its place.",
+        evoDescription: "Every time an ally falls (at most 3 times), an evolved Thornling (12) grows in its place.",
+        trigger: "allyDeath",
+        limit: 3,
+        actions: [{ effect: "summon", target: "self", token: "thornling", at: "fallenSpot" }],
     },
 
     // ------------------------------------------------------------------ DWARF
@@ -641,7 +649,7 @@ export const characterSkills = {
     35: "fireBreath",
     36: "elementalAttunement",
     37: "shadowBreath",
-    38: "elementalFury",
+    38: "ancientAura",
     39: "frostRoar",
     40: "whelpClutch",
     // Elf: thorn tokens, healing
@@ -649,7 +657,7 @@ export const characterSkills = {
     42: "seedShot",
     43: "overgrowth",
     44: "healingLight",
-    45: "groveStrike",
+    45: "shadowStep",
     46: "radiance",
     47: "brambleDance",
     48: "feyRing",

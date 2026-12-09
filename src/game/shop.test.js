@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
-import { rollShopOptions, checkUpgrade } from "./shop"
-import { getCharacterById } from "../data/characters"
+import { rollShopOptions, checkUpgrade, wouldEvolve, rollEvolutionReward } from "./shop"
+import { getCharacterById, baseCharacters } from "../data/characters"
+import { heroDefinitions } from "../data/heroes"
 import { createEmptyTeam, createEmptyBench } from "./rules"
 import { SHOP_SIZE } from "./constants"
 
@@ -119,6 +120,15 @@ describe("checkUpgrade", () => {
         expect(team[2]).toMatchObject({ evolved: false })
     })
 
+    it("returns the evolved character, or null without a merge", () => {
+        const team = createEmptyTeam()
+        const bench = createEmptyBench()
+        team[0] = knight(); team[1] = knight()
+        expect(checkUpgrade(1, team, bench)).toBeNull()
+        bench[0] = knight()
+        expect(checkUpgrade(1, team, bench)).toMatchObject({ id: 1, evolved: true })
+    })
+
     it("leaves other characters alone", () => {
         const team = createEmptyTeam()
         const bench = createEmptyBench()
@@ -127,5 +137,59 @@ describe("checkUpgrade", () => {
         checkUpgrade(1, team, bench)
 
         expect(team[1]).toMatchObject({ id: 2, evolved: false })
+    })
+})
+
+describe("wouldEvolve", () => {
+    it("is true with exactly 2 loose copies over team and bench", () => {
+        const team = createEmptyTeam()
+        const bench = createEmptyBench()
+        team[0] = getCharacterById(1)
+        expect(wouldEvolve(1, team, bench)).toBe(false)
+        bench[3] = getCharacterById(1)
+        expect(wouldEvolve(1, team, bench)).toBe(true)
+        team[0] = { ...getCharacterById(1), evolved: true } // an evolved copy doesn't count
+        expect(wouldEvolve(1, team, bench)).toBe(false)
+    })
+})
+
+describe("rollEvolutionReward", () => {
+    const ids = options => options.map(c => c.id)
+
+    it("offers 3 base units of 1 tier higher from the player's factions, all different when possible", () => {
+        for (let i = 0; i < 50; i++) {
+            const options = rollEvolutionReward(getCharacterById(1), ["human", "elf"]) // tier 1 -> tier 2
+            expect(options).toHaveLength(3)
+            options.forEach(c => {
+                expect(c.tier).toBe(2)
+                expect(["human", "elf"]).toContain(c.race)
+                expect(c.evolved).toBe(false)
+            })
+            expect(new Set(ids(options)).size).toBe(3)
+        }
+    })
+
+    it("repeats one when a faction has only 2 characters of that tier", () => {
+        for (let i = 0; i < 50; i++) {
+            const options = rollEvolutionReward(getCharacterById(1), ["human"])
+            const tier2 = baseCharacters.filter(c => c.race === "human" && c.tier === 2).map(c => c.id)
+            expect(options).toHaveLength(3)
+            expect(new Set(ids(options)).size).toBe(2)
+            ids(options).forEach(id => expect(tier2).toContain(id))
+        }
+    })
+
+    it("offers the base units of the hero recipes after a top-tier evolution", () => {
+        const paladin = baseCharacters.find(c => c.race === "orc" && c.tier === 4)
+        const recipe = heroDefinitions.find(h => h.race === "orc").recipe // [14, 9, 9]: 2 different
+        for (let i = 0; i < 50; i++) {
+            const options = rollEvolutionReward(paladin, ["orc"])
+            expect(options).toHaveLength(3)
+            expect(new Set(ids(options)).size).toBe(2)
+            options.forEach(c => {
+                expect(recipe).toContain(c.id)
+                expect(c.evolved).toBe(false)
+            })
+        }
     })
 })

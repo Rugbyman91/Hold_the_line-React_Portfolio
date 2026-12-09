@@ -3,16 +3,17 @@ import * as gameData from "./characterData";
 // Builds every base and evolved character from the data (exported so the roster can
 // also be built from another configuration, e.g. for balance testing).
 //   hp       = round(class hp × race hpMult × √tier multiplier), the same for strength
+//            (+ the character's hpBonus, if any)
 //   evolved  = round(base stat × the class's evoFactor)
 export function buildRoster(data = gameData) {
   const { baseSellValue, evoSellValue, basePrice, classStats, raceModifiers, tierMultipliers, characterDefinitions } = data;
 
-  function generatedStats(className, race, evolved) {
+  function generatedStats(className, race, evolved, hpBonus = 0) {
     const classData = classStats[className];
     const raceData = raceModifiers[race];
     const tuning = Math.sqrt(tierMultipliers?.[race]?.[classData.tier] ?? 1);
 
-    const hp = Math.round(classData.hp * raceData.hpMult * tuning);
+    const hp = Math.round(classData.hp * raceData.hpMult * tuning) + hpBonus;
     const strength = Math.round(classData.strength * raceData.strMult * tuning);
     const factor = evolved ? classData.evoFactor : 1;
 
@@ -25,7 +26,7 @@ export function buildRoster(data = gameData) {
   }
 
   const baseCharacters = characterDefinitions.map((char) => {
-    const stats = generatedStats(char.class, char.race, false);
+    const stats = generatedStats(char.class, char.race, false, char.hpBonus);
     return {
       id: char.id,
       name: char.name,
@@ -43,7 +44,7 @@ export function buildRoster(data = gameData) {
   });
 
   const evolutionCharacters = characterDefinitions.map((char) => {
-    const stats = generatedStats(char.class, char.race, true);
+    const stats = generatedStats(char.class, char.race, true, char.hpBonus);
     return {
       id: char.id,
       name: char.evoName,

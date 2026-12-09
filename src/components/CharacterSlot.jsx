@@ -52,8 +52,11 @@ function StatusChips({ status }) {
 // A filled slot is a foil card: navy frame for normal units, gold for evolved ones, crimson for heroes;
 // enemy cards get a terracotta name band.
 // With onInspect (battle) a filled slot can only be tapped, to look at the unit.
+// evolveReady: the player has 2 copies already, so this one would evolve them (a golden glow).
+// draggable: false for cards that can only be tapped (the evolution reward).
 export default function CharacterSlot({
-    unit, index, source, showPrice = false, isSelected = false, socketIcon = false, onTap, onDragStart, onDrop, onInspect,
+    unit, index, source, showPrice = false, isSelected = false, socketIcon = false, evolveReady = false, draggable = true,
+    onTap, onDragStart, onDrop, onInspect,
 }) {
     const interactive = Boolean(onTap)
     const inspectable = !interactive && Boolean(onInspect) && Boolean(unit)
@@ -65,7 +68,9 @@ export default function CharacterSlot({
         source === "enemy" && "is-enemy",
         (interactive || inspectable) && "is-interactive",
         isSelected && "is-selected",
+        unit && evolveReady && "is-evolve-ready",
     ].filter(Boolean).join(" ")
+    const label = unit && `${unit.name}${evolveReady ? " (evolves your 2 copies)" : ""}`
 
     const inspectProps = inspectable && {
         role: "button",
@@ -84,7 +89,7 @@ export default function CharacterSlot({
         role: "button",
         tabIndex: 0,
         "aria-pressed": isSelected,
-        "aria-label": unit ? unit.name : `Empty ${source} slot`,
+        "aria-label": unit ? label : `Empty ${source} slot`,
         onClick: () => onTap(index, source),
         onKeyDown: event => {
             if (event.key === "Enter" || event.key === " ") {
@@ -96,7 +101,7 @@ export default function CharacterSlot({
         onDrop: event => {
             // Don't let the drop bubble up to the shop row (it would be handled twice)
             event.stopPropagation()
-            onDrop(index, source)
+            onDrop?.(index, source)
         },
     } : inspectProps
 
@@ -105,8 +110,8 @@ export default function CharacterSlot({
             {unit ? (
                 <div
                     className="card"
-                    draggable={interactive}
-                    onDragStart={interactive ? () => onDragStart(index, source) : undefined}
+                    draggable={interactive && draggable}
+                    onDragStart={interactive && draggable ? () => onDragStart(index, source) : undefined}
                 >
                     <div className="card-face">
                         <div className="card-name">{unit.name}</div>

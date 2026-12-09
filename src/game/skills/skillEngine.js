@@ -96,6 +96,7 @@ const SELECTORS = {
     randomOthersInOwnRow: (c, a) => pickRandom(alive(c.allies).filter(u => u.row === c.self.row && u !== c.self), a.count),
     othersInOwnRow: c => alive(c.allies).filter(u => u.row === c.self.row && u !== c.self),
     selfAndNeighbors: c => [c.self, ...neighbours(c.allies, c.self)],
+    otherAllies: c => alive(c.allies).filter(u => u !== c.self && !isSummoned(u)),
     weakestAlly: c => alive(c.allies).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp).slice(0, 1),
     // The strongest other allies that are not summoned (highest strength right now)
     strongestAllies: (c, a) => alive(c.allies)
@@ -138,6 +139,14 @@ const EFFECTS = {
 
     heal: (u, n, a, c) => heal(c.battle, u, n),
 
+    // A share of the unit's max health, with a cap for all such heals of one attack together (Radiance)
+    auraHeal: (u, n, a, c) => {
+        const share = Math.min(a.max, c.aura.healed + a.value) - c.aura.healed
+        if (share <= 0) return
+        c.aura.healed += share
+        heal(c.battle, u, Math.round(u.maxHp * share))
+    },
+
     // Summoned units have one stat: a strength buff raises their health (and max health)
     buff: (u, n, a, c) => {
         if (n === 0) return
@@ -156,6 +165,17 @@ const EFFECTS = {
     intensify: (u, n, a, c) => applyStatus(c.battle, u, c.pickedStatus, n, c.self),
 
     summon: (u, n, a, c) => summon(c.battle, c.self, a.token, a.at, c.fallen),
+
+    // A share of the unit's strength (value), counted from its strength before the first share;
+    // several shares add up to at most a.max (Ancient Aura)
+    strengthShare: (u, n, a, c) => {
+        u.shareBase ??= u.strength
+        const before = u.strengthShare ?? 0
+        const share = Math.min(a.max, before + a.value) - before
+        if (share <= 0) return
+        u.strengthShare = before + share
+        EFFECTS.buff(u, Math.round(u.shareBase * share), a, c)
+    },
 }
 
 function heal(battle, unit, n) {
@@ -197,13 +217,16 @@ export function initSkills(unit, skillIds = []) {
 }
 
 // The actions of a skill as this unit uses them: evolved units use each action's "evo"
-// fields, an enemy hero on hard difficulty its "hard" fields
+// fields, an enemy hero on hard difficulty its "hard" fields. Actions with evolvedOnly are
+// skipped by units that are not evolved.
 export function resolveActions(skill, unit) {
-    return (skill.actions ?? []).map(({ evo, hard, ...action }) => ({
-        ...action,
-        ...(unit.evolved && evo),
-        ...(unit.hard && hard),
-    }))
+    return (skill.actions ?? [])
+        .filter(action => !action.evolvedOnly || unit.evolved)
+        .map(({ evo, hard, ...action }) => ({
+            ...action,
+            ...(unit.evolved && evo),
+            ...(unit.hard && hard),
+        }))
 }
 
 const limitOf = (skill, unit) => (unit.hard && skill.hard?.limit !== undefined ? skill.hard.limit : skill.limit)
@@ -217,6 +240,8 @@ export function fireSkills(battle, trigger, unit, extra = {}) {
         const skill = SKILLS[id]
         if (skill.trigger !== trigger) continue
         if (extra.phase !== undefined && (skill.phase ?? 0) !== extra.phase) continue
+        const actions = resolveActions(skill, unit)
+        if (skill.actions?.length && !actions.length) continue // only evolved-only actions, not evolved
 
         unit.counters[id] = (unit.counters[id] ?? 0) + 1
         if (skill.every && unit.counters[id] % skill.every !== 0) continue
@@ -235,7 +260,7 @@ export function fireSkills(battle, trigger, unit, extra = {}) {
         }
 
         battle.events.push({ type: "skill", unit: positionOf(unit), skill: id, name: skill.name })
-        for (const a of resolveActions(skill, unit)) {
+        for (const a of actions) {
             let targets = SELECTORS[a.target](ctx, a)
             if (a.once) {
                 const key = `${id}:${unit.uid}`
@@ -401,12 +426,19 @@ export function applyRivalry(battle) {
 
 // Taunt and the backline protection: only the frontline can be attacked while it stands
 // (summoned units in it count too). Taunting units in the reachable row come first.
+// A unit with a "backline" targeting skill (Shadow Step) goes past the frontline: it attacks the
+// backline while it stands, but a taunting unit still comes first.
+const strikesBackline = attacker => (attacker.skills ?? []).some(id => SKILLS[id].targeting === "backline")
+
 export function chooseTarget(attacker, enemies) {
     const pool = alive(enemies)
     const front = pool.filter(u => u.row === "front")
     const reachable = front.length ? front : pool
     const taunters = reachable.filter(u => u.status.taunt)
-    return pickRandom(taunters.length ? taunters : reachable)[0]
+    if (taunters.length) return pickRandom(taunters)[0]
+
+    const back = pool.filter(u => u.row === "back")
+    return pickRandom(strikesBackline(attacker) && back.length ? back : reachable)[0]
 }
 
 // The damage of an attack: strength (after weaken), the attacker's own damage skills, then daze
@@ -424,11 +456,9 @@ export function attackDamage(battle, attacker, target) {
             case "perAilment": bonus += v * ailmentsOn(target).length; break
             case "vsPoisoned": if (target.status.poison > 0) bonus += v; break
             case "vsWeakened": if (target.status.weaken > 0) bonus += v; break
-            case "vsAilment": if (ailmentsOn(target).length) bonus += v; break
             case "perRowUnit":
                 bonus += v * alive(battle.teams[attacker.team]).filter(u => u !== attacker && u.row === attacker.row).length
                 break
-            case "perOwnSummon": extra += v * alive(battle.teams[attacker.team]).filter(isSummoned).length; break
         }
         if (bonus + extra > before) battle.events.push({ type: "skill", unit: positionOf(attacker), skill: id, name: skill.name })
     }

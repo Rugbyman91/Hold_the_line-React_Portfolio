@@ -34,7 +34,11 @@ export default function HowToPlay(){
             <p><span className="htp-tag htp-tag--purple">Your gold:</span> The coin at the top shows how much gold you have.</p>
             <p><span className="htp-tag htp-tag--red">The market:</span> Here you see the units that are for sale. Buy one by dragging it onto
                 your board or reserves, or tap it and then tap an empty slot.
-                When you own 3 of the same base unit, they combine into a stronger evolved unit.</p>
+                When you own 3 of the same base unit, they combine into a stronger evolved unit. A unit in the market that
+                would do that glows gold.</p>
+            <p><span className="htp-tag htp-tag--orange">Evolution reward:</span> Every evolution earns a reward: pick one of 3 units of
+                the next tier from your factions for free, or take 3 gold. After evolving a tier 4 unit you pick from your heroes'
+                ingredients instead. The unit goes to your reserves (or your board when they are full), and it can evolve again.</p>
             <p><span className="htp-tag htp-tag--green">Reroll:</span> Changes the units for sale. The coin shows the price: your first reroll
                 every wave is free, the next ones cost 1 gold. A reroll always gives you 3 new options.</p>
             <p><span className="htp-tag htp-tag--orange">Selling &amp; details:</span> Tap one of your units to select it, then press Sell

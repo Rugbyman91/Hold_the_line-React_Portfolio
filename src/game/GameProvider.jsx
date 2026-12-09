@@ -2,7 +2,7 @@ import { useReducer, useState } from "react"
 import { GameContext } from "./GameContext"
 import { gameReducer, createInitialState } from "./gameReducer"
 import { getTier, getRerollCost } from "./rules"
-import { rollShopOptions } from "./shop"
+import { rollShopOptions, rollEvolutionReward, wouldEvolve } from "./shop"
 import { getEnemyFaction } from "./battle"
 import { STARTING_WAVE } from "./constants"
 import { heroProgress } from "../data/heroes"
@@ -33,6 +33,10 @@ export default function GameProvider({ children }) {
 
     // Randomness lives here (not in the reducer), so the reducer stays pure and testable.
     const rollShop = wave => rollShopOptions(state.selectedFactions, getTier(wave, state.difficulty))
+    // The reward options, rolled in advance when this character would complete an evolution
+    const rewardFor = character => (character && wouldEvolve(character.id, state.team, state.bench)
+        ? rollEvolutionReward(character, state.selectedFactions)
+        : undefined)
 
     const game = {
         ...state,
@@ -56,7 +60,14 @@ export default function GameProvider({ children }) {
         winBattle: reward => dispatch({ type: "BATTLE_WON", reward, shopOffers: rollShop(state.wave + 1) }),
 
         rerollShop: () => dispatch({ type: "REROLL_SHOP", offers: rollShop(state.wave) }),
-        buyUnit: (shopIndex, to) => dispatch({ type: "BUY_UNIT", shopIndex, to }),
+        buyUnit: (shopIndex, to) => dispatch({
+            type: "BUY_UNIT", shopIndex, to, rewardOptions: rewardFor(state.shop.offers[shopIndex]),
+        }),
+        chooseReward: index => dispatch({
+            type: "CHOOSE_REWARD", index, rewardOptions: rewardFor(state.reward?.options[index]),
+        }),
+        takeRewardGold: () => dispatch({ type: "TAKE_REWARD_GOLD" }),
+        evolvesWith: character => Boolean(character) && wouldEvolve(character.id, state.team, state.bench),
         sellUnit: from => dispatch({ type: "SELL_UNIT", from }),
         moveUnit: (from, to) => dispatch({ type: "MOVE_UNIT", from, to }),
         forgeHero: heroId => dispatch({ type: "FORGE_HERO", heroId }),

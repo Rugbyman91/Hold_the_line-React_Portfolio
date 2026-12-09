@@ -11,6 +11,9 @@
     "test:watch": "vitest",
     "sim": "vite build --ssr sim/simulate.js --outDir sim/.build --emptyOutDir --logLevel warn && node sim/.build/simulate.js",
     "preview": "vite preview",
+    "sim:analyse": "vite build --ssr sim/analyse.js --outDir sim/.build-analyse --emptyOutDir --logLevel warn && node sim/.build-analyse/analyse.js",
+    "sim:runs": "vite build --ssr sim/runs.js --outDir sim/.build-runs --emptyOutDir --logLevel warn && node sim/.build-runs/runs.js",
+    "sim:skilltest": "vite build --ssr sim/skilltest.js --outDir sim/.build-skilltest --emptyOutDir --logLevel warn && node sim/.build-skilltest/skilltest.js",
     "sim:stalemates": "vite build --ssr sim/stalemates.js --outDir sim/.build-stalemates --emptyOutDir --logLevel warn && node sim/.build-stalemates/stalemates.js"
   },
   "dependencies": {

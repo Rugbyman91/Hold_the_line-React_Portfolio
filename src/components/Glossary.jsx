@@ -30,12 +30,13 @@ const TRIGGERS = {
     quarterHpLost: "Per 25% health lost",
     attackModifier: "Attack bonus",
     allySummoned: "Ally summoned",
+    allyAttack: "After an ally attacks",
 }
 
 // Every character that has skills of its own: the base units and the heroes
 const skillOwners = [...baseCharacters, ...heroes]
 
-const triggerLabel = skill => TRIGGERS[skill.trigger]
+const triggerLabel = skill => skill.triggerLabel ?? TRIGGERS[skill.trigger]
 
 // Who has each skill: units (by name) and summoned tokens
 const usersOfSkill = {}

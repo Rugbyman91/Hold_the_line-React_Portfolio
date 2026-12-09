@@ -14,11 +14,10 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import * as gameData from "../src/data/characterData"
 import { buildRoster, factions } from "../src/data/characters"
 import { waveBlueprints, waveGold, getWave, BLUEPRINT_KEYS } from "../src/data/waves"
-import { createBattle, startBattle, takeTurn, battleOutcome } from "../src/game/battle"
-import { initSkills, canFight } from "../src/game/skills/skillEngine"
 import { skillsOf, SKILLS } from "../src/game/skills/skills"
 import { getTier } from "../src/game/rules"
 import { TEAM_SIZE, ROW_SIZE } from "../src/game/constants"
+import { seed, pick, fight, mean, sd, pct, pad, lpad, counter, add, rate, writeCsv as writeCsvTo, progress } from "./lib"
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -41,25 +40,13 @@ const N_E = n(800) // per character per comparison
 const N_H = n(1500) // per set of waves, per wave, per enemy faction
 const N_H_TUNE = n(500) // the same, per round of the wave scale tuning (--tune-waves)
 const N_TUNE = n(14000) // per wave per tuning iteration
-const MAX_ATTACKS = 800 // measurement only: a longer battle counts as "endless"
 const OUT_DIR = `sim/results${option("out") ? `/${option("out")}` : ""}`
+
+const writeCsv = (name, header, rows) => writeCsvTo(OUT_DIR, name, header, rows)
+seed(SEED)
 
 // Tier -> the checkpoint waves its winrate is measured on (OVERHAUL.md §8)
 const TIER_WAVES = { 1: [2, 4], 2: [4, 6], 3: [6, 9, 12], 4: [9, 12, 16, 20] }
-
-// ---------------------------------------------------------------------------
-// Random numbers: one seedable generator for the engine and the simulation
-// ---------------------------------------------------------------------------
-let rngState = SEED >>> 0
-function seed(value) { rngState = value >>> 0 }
-Math.random = () => {
-    rngState = (rngState + 0x6D2B79F5) >>> 0
-    let t = rngState
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-}
-const pick = list => list[Math.floor(Math.random() * list.length)]
 
 // ---------------------------------------------------------------------------
 // Roster and economy
@@ -160,70 +147,7 @@ function placeTeam(units) {
     return board
 }
 
-// ---------------------------------------------------------------------------
-// One battle with the real engine.
-// A and B are symmetric in the balance tests, so a coin flip decides who starts;
-// in the difficulty test (H) the player always starts, as in the game.
-// ---------------------------------------------------------------------------
-function fight(boardA, boardB, { skills = true, aStarts = Math.random() < 0.5, disabledSkillsOf = null } = {}) {
-    const battle = createBattle({ team: aStarts ? boardA : boardB, enemy: aStarts ? boardB : boardA }, { skills })
-    const aIndex = aStarts ? 0 : 1
-
-    if (disabledSkillsOf !== null) {
-        for (const unit of battle.teams[aIndex]) if (unit.id === disabledSkillsOf) initSkills(unit, [])
-    }
-
-    startBattle(battle)
-    let side = 0, attacks = 0, rounds = 0
-    const cycled = [false, false]
-
-    while (true) {
-        const outcome = battleOutcome(battle)
-        if (outcome) {
-            const out = [0, 1].map(i => !battle.teams[i].some(canFight))
-            const anyAlive = i => battle.teams[i].some(u => u.hp > 0 && u.kind !== "token")
-            const kind = out[0] && out[1]
-                ? (anyAlive(0) || anyAlive(1) ? "bothZero" : "bothDead")
-                : "normal"
-            const winnerIndex = outcome === "win" ? 0 : 1
-            return { score: winnerIndex === aIndex ? 1 : 0, kind, attacks, rounds }
-        }
-        if (attacks >= MAX_ATTACKS) return { score: 0.5, kind: "endless", attacks, rounds }
-
-        const before = battle.lastSlot[side]
-        takeTurn(battle, side)
-        attacks++
-        if (battle.lastSlot[side] <= before) cycled[side] = true // back at the start: a full cycle
-        if (cycled[0] && cycled[1]) { rounds++; cycled[0] = cycled[1] = false }
-        side = 1 - side
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-const mean = values => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : NaN)
-const sd = values => { const m = mean(values); return Math.sqrt(mean(values.map(v => (v - m) ** 2))) }
-const pct = v => (Number.isFinite(v) ? `${(v * 100).toFixed(1)}` : "  -  ")
-const pad = (text, width) => String(text).padEnd(width)
-const lpad = (text, width) => String(text).padStart(width)
 const otherFaction = exclude => pick(factions.filter(f => !exclude.includes(f)))
-const counter = () => ({ score: 0, n: 0 })
-const add = (c, score) => { c.score += score; c.n++ }
-const rate = c => (c && c.n ? c.score / c.n : NaN)
-
-function writeCsv(name, header, rows) {
-    mkdirSync(OUT_DIR, { recursive: true })
-    const csv = [header, ...rows].map(row => row.map(v => (typeof v === "number" ? String(+v.toFixed(4)).replace(".", ",") : v)).join(";")).join("\n")
-    writeFileSync(`${OUT_DIR}/${name}.csv`, csv + "\n")
-}
-
-function progress(label, done, total) {
-    if (done % Math.max(1, Math.floor(total / 50)) === 0 || done === total) {
-        process.stderr.write(`\r${label}: ${Math.round((done / total) * 100)}%   `)
-    }
-    if (done === total) process.stderr.write("\n")
-}
 
 // ---------------------------------------------------------------------------
 // Test A (+ G with skills off, + F duration): mono faction against another mono faction

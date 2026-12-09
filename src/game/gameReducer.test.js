@@ -191,6 +191,83 @@ describe("BUY_UNIT", () => {
     })
 })
 
+describe("evolution reward", () => {
+    const mage = getCharacterById(3), monk = getCharacterById(7), spellweaver = getCharacterById(43)
+    const options = [mage, monk, spellweaver]
+
+    // 2 knights on the bench, a third in the shop
+    function aboutToEvolve(overrides = {}) {
+        const bench = Array(5).fill(null)
+        bench[0] = getCharacterById(1)
+        bench[1] = getCharacterById(1)
+        return withShop([knight, archer], { wallet: 9, team: Array(8).fill(null), bench, ...overrides })
+    }
+    const buyKnight = { type: "BUY_UNIT", shopIndex: 0, to: { source: "team", index: 0 }, rewardOptions: options }
+
+    it("opens a reward when a purchase evolves 3 copies", () => {
+        const next = reduce(aboutToEvolve(), buyKnight)
+        expect(next.team[0]).toMatchObject({ id: 1, evolved: true })
+        expect(next.reward).toEqual({ evolved: getEvoCharacterById(1), options })
+    })
+
+    it("opens no reward without a merge", () => {
+        const next = reduce(withShop([knight], { wallet: 9 }), { ...buyKnight, rewardOptions: options })
+        expect(next.reward).toBeNull()
+    })
+
+    it("blocks the shop and the board until the reward is chosen", () => {
+        const open = reduce(aboutToEvolve(), buyKnight)
+        for (const action of [
+            { type: "BUY_UNIT", shopIndex: 1, to: { source: "team", index: 1 } },
+            { type: "SELL_UNIT", from: { source: "team", index: 0 } },
+            { type: "MOVE_UNIT", from: { source: "team", index: 0 }, to: { source: "team", index: 1 } },
+            { type: "REROLL_SHOP", offers: [] },
+            { type: "BATTLE_WON", reward: 5, shopOffers: [] },
+        ]) expect(reduce(open, action)).toBe(open)
+    })
+
+    it("puts the chosen unit on the first free reserve slot, for free", () => {
+        const open = reduce(aboutToEvolve(), buyKnight)
+        const next = reduce(open, { type: "CHOOSE_REWARD", index: 1 })
+        expect(next.bench[0]).toEqual(monk)
+        expect(next.wallet).toBe(open.wallet)
+        expect(next.reward).toBeNull()
+    })
+
+    it("uses the line-up when the reserves are full", () => {
+        const open = { ...reduce(aboutToEvolve(), buyKnight), bench: Array(5).fill(archer) }
+        const next = reduce(open, { type: "CHOOSE_REWARD", index: 0 })
+        expect(next.team[1]).toEqual(mage) // team[0] holds the evolved knight
+    })
+
+    it("can evolve again, with a new reward", () => {
+        const bench = Array(5).fill(null)
+        bench[0] = getCharacterById(1); bench[1] = getCharacterById(1)
+        const team = Array(8).fill(null)
+        team[5] = mage; team[6] = mage
+        const open = reduce(aboutToEvolve({ bench, team }), buyKnight)
+
+        const again = [monk, monk, spellweaver]
+        const next = reduce(open, { type: "CHOOSE_REWARD", index: 0, rewardOptions: again })
+        expect(next.team[5]).toMatchObject({ id: 3, evolved: true })
+        expect(next.reward).toEqual({ evolved: getEvoCharacterById(3), options: again })
+    })
+
+    it("can take 3 gold instead", () => {
+        const open = reduce(aboutToEvolve(), buyKnight)
+        const next = reduce(open, { type: "TAKE_REWARD_GOLD" })
+        expect(next.wallet).toBe(open.wallet + 3)
+        expect(next.reward).toBeNull()
+        expect(next.bench).toEqual(open.bench)
+    })
+
+    it("ignores a choice without an open reward", () => {
+        const state = stateWith()
+        expect(reduce(state, { type: "CHOOSE_REWARD", index: 0 })).toBe(state)
+        expect(reduce(state, { type: "TAKE_REWARD_GOLD" })).toBe(state)
+    })
+})
+
 describe("SELL_UNIT", () => {
     it("removes the unit and refunds its sell value", () => {
         const bench = Array(5).fill(null)
